@@ -152,7 +152,7 @@ const char* const CANNED[] = {
     "Squatch out.",
     "Big if true.",
     "Beep boop.",
-    "Stay squachy.",
+    "Stand by.",
 };
 const uint8_t CANNED_N = (uint8_t)(sizeof(CANNED) / sizeof(CANNED[0]));
 

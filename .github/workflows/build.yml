@@ -53,62 +53,13 @@ jobs:
       - name: Install PlatformIO
         run: pip install --upgrade platformio
 
-      # The three that ship, which is what `pio run` with no -e does --
-      # cyd35 is excluded on purpose (see platformio.ini: it is frozen and
-      # boot loops on hardware, so a green build here would mean nothing)
-      # and the two -fast variants differ from their base build by one
-      # -D flag, so they cannot break independently of it.
+      # The default set (cyd, cyd-ili9341), then the variants: the -fast
+      # builds differ by one -D flag, the -gps builds add the GPS module.
       - name: Build
         run: pio run
 
-      # Compile the opt-in board without adding it to release publishing.
-      - name: Build Elecrow CrowPanel Advance 7.0
-        run: pio run -e crowpanel7
-
-      # Same idea for the NM-CYD-C5, with one difference worth knowing: it is
-      # the only environment on a different platform (Arduino 3.3 / IDF 5.5,
-      # because the ESP32-C5 did not exist when core 2.0.14 was cut), so this
-      # step downloads a second toolchain -- a RISC-V one -- that no other job
-      # here needs. It is cached with the rest under the platformio.ini hash,
-      # so it is a cold-cache cost rather than a per-run one. Drop this step if
-      # that is not worth it; the board is opt-in either way.
-      - name: Build RockBase NM-CYD-C5 (ESP32-C5)
-        run: pio run -e nm-cyd-c5
-
-      # The Marauder V8: the same C5 platform, so no new toolchain.
-      - name: Build Marauder V8 (ESP32-C5)
-        run: pio run -e marauder-v8
-
-      # The Waveshare ESP32-C5-Touch-LCD-2.8: the same C5 platform again.
-      - name: Build Waveshare ESP32-C5-Touch-LCD-2.8 (ESP32-C5)
-        run: pio run -e waveshare-c5-28
-      # The Waveshare C5 3.5": the same C5 platform, so no new toolchain.
-      - name: Build Waveshare ESP32-C5-Touch-LCD-3.5
-        run: pio run -e ws-c5-35
-
-      # The LilyGo T-Deck Plus: an S3 like the watch, on the ordinary platform.
-      - name: Build LilyGo T-Deck Plus (ESP32-S3)
-        run: pio run -e tdeck-plus
-
-      # The Freenove ESP32-S3 2.8" at 40 MHz, for panels that tear at 80.
-      # Packaged as one image, flashed at 0x0, so it can be tested on
-      # hardware before it goes on the flasher.
-      - name: Build Freenove ESP32-S3 2.8" at 40 MHz
-        run: |
-          pio run -e freenove-s3-40mhz
-          pip install esptool
-          python -m esptool --chip esp32s3 merge_bin \
-            -o firmware-freenove-s3-40mhz-merged.bin \
-            --flash_mode dio --flash_freq 80m --flash_size 16MB \
-            0x0     .pio/build/freenove-s3-40mhz/bootloader.bin \
-            0x8000  .pio/build/freenove-s3-40mhz/partitions.bin \
-            0xe000  "$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin" \
-            0x10000 .pio/build/freenove-s3-40mhz/firmware.bin
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: firmware-freenove-s3-40mhz
-          path: firmware-freenove-s3-40mhz-merged.bin
+      - name: Build CYD variants
+        run: pio run -e cyd-fast -e cyd-ili9341-fast -e cyd-gps -e cyd-ili9341-gps
 
   tests:
     # The decoders are pure arithmetic over byte buffers, so they run on a
@@ -121,13 +72,6 @@ jobs:
       - name: Run host tests
         run: make -C test
 
-      # The Waveshare C5 3.5" FT6336 read path: a short I2C packet must be
-      # rejected, not zero-filled into a fabricated on-panel coordinate. Its
-      # own runner (bespoke Wire/Arduino fakes) since it injects truncated
-      # transfers the sim shims do not model.
-      - name: FT6336 touch read regression (C5 3.5)
-        run: python3 test/ws_c5_touch_read_test.py
-
       # Costs a second and needs no toolchain. The failure it covers is a
       # scan quietly going back to active -- which compiles, runs, finds
       # networks, and transmits a probe request on every channel while the
@@ -139,7 +83,7 @@ jobs:
     # Cheap, and it catches the failure mode the merge introduced: the
     # emulator compiles the firmware's own sources against its shims, so a
     # change to a header signature breaks it here rather than the next time
-    # somebody tries to render the README animation.
+    # somebody tries to render a screenshot.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -148,5 +92,5 @@ jobs:
       - name: Render one frame
         run: |
           cd sim
-          ./squachsim clear /tmp/smoke.png --bg 7 --outfit 13 --frames 60
+          ./squachsim clear /tmp/smoke.png --frames 60
           test -s /tmp/smoke.png

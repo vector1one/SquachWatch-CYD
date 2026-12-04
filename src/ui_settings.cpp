@@ -1,4 +1,5 @@
 // SquachWatch-CYD — settings screen implementation
+#include "board_name.h"
 #include "ui_settings.h"
 #include "gnss.h"
 #if !defined(ESP32)
@@ -13,15 +14,8 @@
 #include "security.h"
 #include "ignore_list.h"
 #include "my_alerts.h"
-#include "squachy.h"
-#include "bingo.h"
-#include "dex.h"
-#include "ui_dex.h"
-#include "ui_clear.h"   // uiClearSampleTile(), for the FONTS preview
 #include "alert_skin.h" // the ALERT CARD page's style names
-#include "pet.h"        // Pet::drawSampleBalloon(), the same
 #include "clock.h"      // LAST UPLOAD's date
-#include "encounters.h" // the FIELD JOURNAL page
 #include <Arduino.h>
 
 // Was 16, which put the first row's top edge 4px ABOVE the bottom of the
@@ -50,7 +44,6 @@ static int g_scrollFor[9] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };   // one per Settings
 static bool s_hasWatch = false, s_hasHunt = false;
 static char s_watchLabel[24] = "", s_huntLabel[24] = "";
 // The DEX row's count, for the same reason.
-static uint8_t s_dexCaught = 0;
 
 // Fixed display order, grouped so a colored section header can sit
 // above each cluster (see groupFor()/RowGroupId below) -- CALIBRATE/
@@ -64,109 +57,41 @@ static uint8_t s_dexCaught = 0;
 static const SettingsRow ALL_ROWS[] = {
     SettingsRow::CONFIDENCE, SettingsRow::AUTO_QUIET,
 #if SQW_SOUND_ROWS
-    // The speaker, in the buzzer's seat: what it announces, then how loud.
     SettingsRow::SOUND, SettingsRow::SOUND_VOLUME,
 #endif
     SettingsRow::DETECTION_FILTER,
-    // The owner's own WiFi names, between what the board filters out and
-    // what it has been told to ignore.
     SettingsRow::MY_ALERTS,
     SettingsRow::IGNORED_DEVICES,
 #if defined(SENSE_CYD_APP)
-    // Beside what the detector listens for: what the board's radio senses
-    // (the detector paused while HUMAN SENSING is up).
     SettingsRow::SENSING,
 #endif
-    // APPEARANCE opens the display page -- see APPEARANCE_ROWS. It sat at the
-    // very top of this list, which put it under the first thumb that opened
-    // the screen and got pressed by accident. Down here with SQUACHMESH it is
-    // beside the other row that opens a page rather than changing a value.
-    SettingsRow::APPEARANCE,
 #if SQUACH_MESH
-    // One row, not two: NAME moved inside the SquachMesh menu, which is a
-    // row back on a list carrying twenty-five with three colliding in
-    // portrait.
     SettingsRow::SQUACHMESH,
 #endif
-    // SIZE, OUTFIT, PET and SHADES COLOR all live on the APPEARANCE page now
-    // -- see APPEARANCE_ROWS. Everything about how he LOOKS is on one page;
-    // what stays here is what he DOES.
-    SettingsRow::REPLAY_INTRO, SettingsRow::SHOW_OFF, SettingsRow::VIEW_DIARY,
-    SettingsRow::BINGO, SettingsRow::DEX, SettingsRow::CRYPTID_GUIDE,
-#if SQUACH_MESH
-    SettingsRow::JOURNAL,   // random encounters: who has turned up, and how often they roll
-#endif
-    SettingsRow::DESK_MODE,
-    SettingsRow::POWER_SAVER,
 #if defined(CYD_GPS)
-    SettingsRow::WARDRIVE_PAGE,    // WARDRIVE and what it is doing; opens the WARDRIVE page
+    SettingsRow::WARDRIVE_PAGE,
 #endif
-#if defined(ESP32) && !defined(TWATCH_S3)
+    SettingsRow::APPEARANCE,
+    SettingsRow::POWER_SAVER,
+#if defined(ESP32)
     SettingsRow::CHARGE_MODE,
 #endif
     SettingsRow::SECURITY,
-    // CALIBRATE, CHECK COLORS, DIAGNOSTICS and RESET STATS moved behind the
-    // SYSTEM row -- see SYSTEM_ROWS. They are the four you touch once a year,
-    // and they were sitting below everything you actually adjust.
     SettingsRow::SYSTEM,
-    // No BACK here: it is pinned to the bottom edge instead, so it is reachable
-    // from anywhere in the list rather than only from the end of it.
+    // BACK is pinned to the bottom edge, reachable from anywhere in the list.
 };
 static const uint8_t ALL_ROWS_N = sizeof(ALL_ROWS) / sizeof(ALL_ROWS[0]);
 
-// The APPEARANCE page: everything about how HE looks, then everything about
-// how the SCREEN looks. The Legend's aura only gets a row once he has an aura
-// to put out.
+// The DISPLAY page.
 static const SettingsRow APPEARANCE_ROWS[] = {
-    // How HE looks comes first -- these are the rows people open this page to
-    // change, and they were a scroll away on the main list. AURA only
-    // appears once it has been earned; see buildDisplayList().
-    SettingsRow::SQUACHY_SIZE, SettingsRow::OUTFIT,
-    SettingsRow::PET,
-    SettingsRow::SHADES_COLOR, SettingsRow::BANTER, SettingsRow::AURA,
-#if SQUACH_MESH
-    // Who turns up on his screen: the dice, here as well as on the FIELD
-    // JOURNAL page, because this is where people look to switch them off.
-    SettingsRow::ENCOUNTERS,
-#endif
-    // Then how the SCREEN looks.
-    SettingsRow::THEME, SettingsRow::BACKGROUND, SettingsRow::BACKGROUND_LOCK, SettingsRow::DET_STYLE,
-    SettingsRow::LAVA_LAMP, SettingsRow::SEASONAL, SettingsRow::BRIGHTNESS,
+    SettingsRow::BRIGHTNESS,
     SettingsRow::INVERT, SettingsRow::RGB_SWAP, SettingsRow::ROTATION_LOCK,
-    // And the one light that is not on the screen at all.
     SettingsRow::STATUS_LIGHT,
-    // How big the words are, on a page of its own.
     SettingsRow::FONTS,
-    // The alert card's window: a page of its own. Not on the boards whose
-    // screens are too small for a window -- they always draw TRAIL.
-    SettingsRow::ALERT_CARD,
 };
 
-// The ALERT CARD page: which window (STYLE opens a live card to step through
-// them, the way OUTFIT does), whether it opens with its animation, and
-// whether the sunset is behind it.
-static const SettingsRow ALERT_ROWS[] = {
-    SettingsRow::ALERT_STYLE, SettingsRow::ALERT_MOTION, SettingsRow::ALERT_DESK,
-};
-static const uint8_t ALERT_ROWS_N = sizeof(ALERT_ROWS) / sizeof(ALERT_ROWS[0]);
-
-#if SQUACH_MESH
-// The FIELD JOURNAL page: how often the dice roll, then every kind of
-// encounter -- a name once met, "???" until then.
-static const SettingsRow JOURNAL_ROWS[] = {
-    SettingsRow::ENCOUNTERS,
-    SettingsRow::FREE_ROLL,
-    SettingsRow::JOURNAL_0, SettingsRow::JOURNAL_1, SettingsRow::JOURNAL_2, SettingsRow::JOURNAL_3, SettingsRow::JOURNAL_4,
-    SettingsRow::JOURNAL_5, SettingsRow::JOURNAL_6, SettingsRow::JOURNAL_7, SettingsRow::JOURNAL_8,
-    SettingsRow::JOURNAL_9,
-};
-static const uint8_t JOURNAL_ROWS_N = sizeof(JOURNAL_ROWS) / sizeof(JOURNAL_ROWS[0]);
-#endif
-
-#if defined(CYD_GPS) || defined(TWATCH_S3)
-// The WARDRIVE page: the switch, what it is doing, and where the log goes --
-// to WiGLE over the WiFi on the boards with room for it, through
-// squachwatch.com on the rest.
+#if defined(CYD_GPS)
+// The WARDRIVE page: the switch, what it is doing, and where the log goes.
 static const SettingsRow WD_ROWS[] = {
     SettingsRow::WATCH_WARDRIVE, SettingsRow::WD_GPS, SettingsRow::WD_COUNT, SettingsRow::WD_KEPT,
     SettingsRow::WD_WEB,
@@ -174,16 +99,13 @@ static const SettingsRow WD_ROWS[] = {
 static const uint8_t WD_ROWS_N = sizeof(WD_ROWS) / sizeof(WD_ROWS[0]);
 #endif
 
-// The FONTS page: one row per kind of text. A kind this board can show at
-// only one size is left off (see buildDisplayList()).
+// The FONTS page: one row per kind of text.
 static const SettingsRow FONT_ROWS[] = {
-    SettingsRow::FONT_MENUS, SettingsRow::FONT_TEXT, SettingsRow::FONT_BUTTONS, SettingsRow::FONT_BUBBLES,
-    SettingsRow::FONT_PETS, SettingsRow::FONT_XP,
+    SettingsRow::FONT_MENUS, SettingsRow::FONT_TEXT, SettingsRow::FONT_BUTTONS,
 };
 static const uint8_t FONT_ROWS_N = sizeof(FONT_ROWS) / sizeof(FONT_ROWS[0]);
 static bool isFontRow(SettingsRow r) {
-    return r == SettingsRow::FONT_MENUS || r == SettingsRow::FONT_TEXT ||
-           r == SettingsRow::FONT_BUTTONS || r == SettingsRow::FONT_BUBBLES || r == SettingsRow::FONT_XP || r == SettingsRow::FONT_PETS;
+    return r == SettingsRow::FONT_MENUS || r == SettingsRow::FONT_TEXT || r == SettingsRow::FONT_BUTTONS;
 }
 // Which kind the preview shows: the one moved last.
 static Settings::FontKind s_previewKind = Settings::FontKind::MENUS;
@@ -191,9 +113,6 @@ static Settings::FontKind fontKindFor(SettingsRow r) {
     switch (r) {
         case SettingsRow::FONT_TEXT:    return Settings::FontKind::TEXT;
         case SettingsRow::FONT_BUTTONS: return Settings::FontKind::BUTTONS;
-        case SettingsRow::FONT_BUBBLES: return Settings::FontKind::BUBBLES;
-        case SettingsRow::FONT_XP:      return Settings::FontKind::XP_TILES;
-        case SettingsRow::FONT_PETS:    return Settings::FontKind::PETS;
         default:                        return Settings::FontKind::MENUS;
     }
 }
@@ -201,7 +120,8 @@ static Settings::FontKind fontKindFor(SettingsRow r) {
 // The SYSTEM page: the rarely-needed machinery, off the main list.
 static const SettingsRow SYSTEM_ROWS[] = {
     SettingsRow::PRIVACY,
-#if defined(ESP32) && !defined(TWATCH_S3)
+    SettingsRow::TIME_ZONE,
+#if defined(ESP32)
     SettingsRow::LAST_RUN,
 #endif
     SettingsRow::CALIBRATE,
@@ -211,53 +131,13 @@ static const SettingsRow SYSTEM_ROWS[] = {
     SettingsRow::RESET_STATS,
 };
 static const uint8_t SYSTEM_ROWS_N = sizeof(SYSTEM_ROWS) / sizeof(SYSTEM_ROWS[0]);
-
-// The DESK SETTINGS page: everything about the desk in one place, so it can
-// grow. How it looks first; then who is on it. (Its OPEN row went when the
-// main screen's MODE button became the way in.)
-static const SettingsRow DESK_ROWS[] = {
-    SettingsRow::DESK_BACKGROUND,
-    SettingsRow::CLOCK_FONT, SettingsRow::CLOCK_SIZE, SettingsRow::CLOCK_BACKDROP,
-    SettingsRow::CLOCK_FORMAT,
-    SettingsRow::DESK_ALERT,
-    SettingsRow::TIME_ZONE,
-#if SQUACH_MESH
-    SettingsRow::DESK_SQUAD, SettingsRow::DESK_CROWD, SettingsRow::DESK_VISIT,
-#endif
-};
-static const uint8_t DESK_ROWS_N = sizeof(DESK_ROWS) / sizeof(DESK_ROWS[0]);
 static const uint8_t APPEARANCE_ROWS_N = sizeof(APPEARANCE_ROWS) / sizeof(APPEARANCE_ROWS[0]);
-// The display buffers below are sized off the longest of the lists (the
-// DESK MODE page's is checked against it just below).
-// It used to be the main one, until that list lost its NICKNAME row and
-// the APPEARANCE page outgrew it.
-static const uint8_t LIST_MAX_N = APPEARANCE_ROWS_N > ALL_ROWS_N ? APPEARANCE_ROWS_N : ALL_ROWS_N;
-static_assert(SYSTEM_ROWS_N <= LIST_MAX_N, "the display list is sized off LIST_MAX_N");
-static_assert(DESK_ROWS_N <= LIST_MAX_N, "the display list is sized off LIST_MAX_N");
+static const uint8_t LIST_MAX_N = SYSTEM_ROWS_N > ALL_ROWS_N ? SYSTEM_ROWS_N : ALL_ROWS_N;
+static_assert(APPEARANCE_ROWS_N <= LIST_MAX_N, "the display list is sized off LIST_MAX_N");
 // Kept as a thin shim over s_page so nothing that reads it has to change.
 #define s_appearance (s_page == SettingsPage::APPEARANCE)
 
-// Rows that boring mode switches off. They are now DRAWN, greyed, with the
-// reason in place of the value -- a hidden row and a row that was never there
-// look identical, so somebody looking for OUTFIT after turning boring mode on
-// had no way to learn where it went.
-//
-// This is deliberately NOT how unearned things behave: PET and AURA stay
-// hidden entirely (see buildDisplayList), because a greyed-out row saying
-// "not found yet" hands over the existence of a secret.
-static bool isSquachyOnlyRow(SettingsRow r) {
-    return r == SettingsRow::REPLAY_INTRO || r == SettingsRow::SHOW_OFF ||
-           r == SettingsRow::SQUACHY_NAME ||
-           // NOT Appearance: it is the only way to theme, background,
-           // brightness, invert, colour order and rotation lock, none of which
-           // are about Squachy. Listed here for one hour and boring mode lost
-           // its brightness control -- see groupFor(), which moves the row to
-           // SYSTEM in that mode instead of hiding it.
-           r == SettingsRow::SQUACHMESH ||
-           r == SettingsRow::SHADES_COLOR || r == SettingsRow::SQUACHY_SIZE ||
-           r == SettingsRow::OUTFIT ||
-           r == SettingsRow::PET || r == SettingsRow::AURA;
-}
+static bool isSquachyOnlyRow(SettingsRow) { return false; }
 
 enum class RowGroupId : uint8_t { APPEARANCE, BEHAVIOR, SQUACHY, SYSTEM, DESK, SQUAD, WATCH, FONTS, ALERTS, WARDRIVE, JOURNAL };
 
@@ -275,85 +155,32 @@ static RowGroupId groupFor(SettingsRow r) {
 #endif
     switch (r) {
         case SettingsRow::WATCH_WARDRIVE: case SettingsRow::WD_GPS: case SettingsRow::WD_COUNT:
-        case SettingsRow::WD_KEPT: case SettingsRow::WD_UPLOAD: case SettingsRow::WD_AUTO:
-        case SettingsRow::WD_KEY: case SettingsRow::WD_LAST: case SettingsRow::WD_WEB:
+        case SettingsRow::WD_KEPT:
+        case SettingsRow::WD_WEB:
             if (s_page == SettingsPage::WARDRIVE) return RowGroupId::WARDRIVE;
             break;
-        case SettingsRow::ENCOUNTERS:
-            return s_page == SettingsPage::JOURNAL ? RowGroupId::JOURNAL : RowGroupId::APPEARANCE;
-        case SettingsRow::FREE_ROLL:
-            return RowGroupId::JOURNAL;
-        case SettingsRow::JOURNAL:
-            return groupFor(SettingsRow::DEX);
         default:
-            if (r >= SettingsRow::JOURNAL_0 && r <= SettingsRow::JOURNAL_9) return RowGroupId::JOURNAL;
             break;
     }
     switch (r) {
-        case SettingsRow::WATCH_BATTERY:
-        case SettingsRow::WATCH_RADIO:
-        case SettingsRow::WATCH_LISTEN:
-        case SettingsRow::WATCH_IDLE_CPU:
-        case SettingsRow::WATCH_BUZZ:
-        case SettingsRow::WATCH_SETTINGS:
-        case SettingsRow::WATCH_TEMP:
         case SettingsRow::WARDRIVE_PAGE:
-        case SettingsRow::WATCH_LORA:
-        case SettingsRow::WATCH_LORA_CHATS:
-        case SettingsRow::LORA_TX:
-        case SettingsRow::WATCH_QUIET_TAGS:
             return RowGroupId::WATCH;
         // TIME ZONE sat on the SYSTEM page too, the same setting twice. Only
         // the clock reads it, so it lives with the clock.
         case SettingsRow::TIME_ZONE:
-        case SettingsRow::DESK_OPEN:
-        case SettingsRow::DESK_BACKGROUND:
-        case SettingsRow::CLOCK_FONT:
-        case SettingsRow::CLOCK_SIZE:
-        case SettingsRow::CLOCK_BACKDROP:
-        case SettingsRow::CLOCK_FORMAT:
-        case SettingsRow::DESK_ALERT:
             return RowGroupId::DESK;
-        case SettingsRow::DESK_SQUAD:
-        case SettingsRow::DESK_CROWD:
-        case SettingsRow::DESK_VISIT:
-            return RowGroupId::SQUAD;
-        case SettingsRow::THEME:
-        case SettingsRow::BACKGROUND:
-        case SettingsRow::BACKGROUND_LOCK:
         case SettingsRow::BRIGHTNESS:
         case SettingsRow::INVERT:
         case SettingsRow::RGB_SWAP:
         case SettingsRow::ROTATION_LOCK:
         case SettingsRow::STATUS_LIGHT:
-        case SettingsRow::SHADES_COLOR:
-        case SettingsRow::AURA:
-        // SIZE, OUTFIT and PET moved onto the APPEARANCE page with the rest of
-        // how he looks. They answer APPEARANCE rather than SQUACHY so the page
-        // draws under one header instead of splitting in two.
-        case SettingsRow::SQUACHY_SIZE:
-        case SettingsRow::OUTFIT:
-        case SettingsRow::PET:
-        case SettingsRow::BANTER:
-        case SettingsRow::DET_STYLE:
-        case SettingsRow::LAVA_LAMP:
-        case SettingsRow::SEASONAL:
         case SettingsRow::FONTS:
-        case SettingsRow::ALERT_CARD:
             return RowGroupId::APPEARANCE;
-        case SettingsRow::ALERT_STYLE:
-        case SettingsRow::ALERT_MOTION:
-        case SettingsRow::ALERT_DESK:
-            return RowGroupId::ALERTS;
         case SettingsRow::FONT_MENUS:
         case SettingsRow::FONT_TEXT:
         case SettingsRow::FONT_BUTTONS:
-        case SettingsRow::FONT_BUBBLES:
-        case SettingsRow::FONT_XP:
-        case SettingsRow::FONT_PETS:
         case SettingsRow::FONT_PREVIEW:
             return RowGroupId::FONTS;
-        case SettingsRow::BORING_MODE:
         case SettingsRow::CONFIDENCE:
         case SettingsRow::AUTO_QUIET:
 #if SQW_SOUND_ROWS
@@ -370,13 +197,6 @@ static RowGroupId groupFor(SettingsRow r) {
         case SettingsRow::SQUACHY_NAME:
         case SettingsRow::APPEARANCE:
         case SettingsRow::SQUACHMESH:
-        case SettingsRow::REPLAY_INTRO:
-        case SettingsRow::VIEW_DIARY:
-        case SettingsRow::BINGO:
-        case SettingsRow::DEX:
-        case SettingsRow::CRYPTID_GUIDE:
-        case SettingsRow::DESK_MODE:
-        case SettingsRow::SHOW_OFF:
             return RowGroupId::SQUACHY;
         default:  // CALIBRATE, CHECK_COLORS, DIAGNOSTICS, RESET_STATS, BACK
             return RowGroupId::SYSTEM;
@@ -387,8 +207,8 @@ static const char* groupName(RowGroupId g) {
     switch (g) {
         case RowGroupId::APPEARANCE: return "APPEARANCE";
         case RowGroupId::BEHAVIOR:   return "BEHAVIOR";
-        case RowGroupId::SQUACHY:    return "SQUACHY";
-        case RowGroupId::DESK:       return "DESK";
+        case RowGroupId::SQUACHY:    return "DEVICE";
+        case RowGroupId::DESK:       return "CLOCK";
         case RowGroupId::SQUAD:      return "SQUAD";
         case RowGroupId::FONTS:      return "TEXT SIZE";
         case RowGroupId::ALERTS:     return "ALERT CARD";
@@ -436,14 +256,9 @@ static uint8_t buildDisplayList(DisplayItem* out) {
     uint8_t            srcN = ALL_ROWS_N;
     if (s_page == SettingsPage::APPEARANCE) { src = APPEARANCE_ROWS; srcN = APPEARANCE_ROWS_N; }
     else if (s_page == SettingsPage::SYSTEM) { src = SYSTEM_ROWS;    srcN = SYSTEM_ROWS_N; }
-    else if (s_page == SettingsPage::DESK)   { src = DESK_ROWS;      srcN = DESK_ROWS_N; }
     else if (s_page == SettingsPage::FONTS)  { src = FONT_ROWS;      srcN = FONT_ROWS_N; }
-    else if (s_page == SettingsPage::ALERT_CARD) { src = ALERT_ROWS; srcN = ALERT_ROWS_N; }
 #if defined(CYD_GPS) || defined(TWATCH_S3)
     else if (s_page == SettingsPage::WARDRIVE) { src = WD_ROWS; srcN = WD_ROWS_N; }
-#endif
-#if SQUACH_MESH
-    else if (s_page == SettingsPage::JOURNAL) { src = JOURNAL_ROWS; srcN = JOURNAL_ROWS_N; }
 #endif
     // The tracking rows come first on the main page, and only when a target is
     // actually set -- the whole point is that a watch stops being invisible.
@@ -455,22 +270,12 @@ static uint8_t buildDisplayList(DisplayItem* out) {
         const SettingsRow r = src[i];
         // Boring mode greys these instead of hiding them -- see
         // isSquachyOnlyRow(). They stay in the list; drawing handles the rest.
-        // PET and AURA are hidden by not being EARNED rather than by a
-        // mode. Showing a permanently-off row for something you have never
-        // seen would give the secret away -- and a switch for an aura he
-        // does not have yet would be a switch that does nothing.
-        if (r == SettingsRow::PET && !Squachy::anyPetUnlocked()) continue;
-        if (r == SettingsRow::AURA && !Squachy::hasAura()) continue;
-        // No battery to show, no lamp to switch.
-        if (r == SettingsRow::LAVA_LAMP && !uiClearHasBattery()) continue;
         // Not a secret, just impossible: a board without a second app slot or
         // a Bluetooth server has nothing to update into.
         if ((r == SettingsRow::UPDATE_FIRMWARE || r == SettingsRow::UPDATE_CHECK) && !OtaCore::available()) continue;
         // TEXT has one size off the large panels (it never grows): no
         // slider, rather than one with a single stop.
         if (r == SettingsRow::FONT_TEXT && !Theme::large()) continue;
-        // A compact screen draws its own mini tiles, at one size.
-        if (r == SettingsRow::FONT_XP && Theme::compact()) continue;
 #if SQW_SOUND_ROWS && !defined(ESP32)
         // The emulator has no speaker: the rows are there for the release
         // clip to show, and only when it asks.
@@ -526,10 +331,7 @@ static uint8_t buildDisplayList(DisplayItem* out) {
 //
 // Giving the value its own line makes that impossible for any name, now or
 // later, which is why this beats shrinking the text or truncating it.
-static bool isTwoLineRow(SettingsRow r) {
-    return r == SettingsRow::BACKGROUND || r == SettingsRow::DESK_BACKGROUND ||
-           r == SettingsRow::OUTFIT;
-}
+static bool isTwoLineRow(SettingsRow) { return false; }
 
 // The preview's height, from computeGeom(): it depends on the kind shown and
 // its size, both of which only a live display can measure.
@@ -574,9 +376,7 @@ static int maxScroll(const DisplayItem* items, uint8_t n,
 static void rowPanel(TFT_eSPI& t, int w, int y, int hgt);   // below, with the other rows
 // The preview: a box with a sample of the kind moved last, drawn by the same
 // code that draws the real thing, so what it shows is what the screens get.
-static const char* const PREVIEW_TEXT = "Squachy spotted a tracker tagging along. Tap a row to see where it went.";
-static const char* const PREVIEW_SAY  = "Like this?";
-static const char* const PREVIEW_PET  = "Me next!";
+static const char* const PREVIEW_TEXT = "Tracker seen on 3 scans over 12 min. Tap a row for details.";
 static const int PREVIEW_CAP = 12;    // the "PREVIEW" caption's rows
 static int previewButtonH() { return Theme::dialogBtnH(24); }
 static int previewHeight(TFT_eSPI& t, int w) {
@@ -594,14 +394,7 @@ static int previewHeight(TFT_eSPI& t, int w) {
             break;
         }
         case Settings::FontKind::BUTTONS:  sample = previewButtonH(); break;
-        case Settings::FontKind::XP_TILES: sample = 12 * Theme::xpTileScale() + 4; break;
-        case Settings::FontKind::PETS: {
-            Theme::petFontOn(t);
-            const int fh = t.fontHeight();
-            sample = (fh > 8 ? fh - 1 : 9) + 6 + 4 + 4;   // a line, its margins, the tail and a gap
-            break;
-        }
-        default:                           sample = Squachy::bubbleHeight(t, PREVIEW_SAY); break;
+        default:                           sample = 12; break;
     }
     t.setTextFont(1);
     t.setTextSize(1);
@@ -616,7 +409,7 @@ static void drawFontPreview(TFT_eSPI& t, int w, int y, int hgt) {
     t.setTextSize(1);
     t.setTextColor(Theme::CYAN, Theme::BG);
     t.setCursor(x0 + 5, y + 4);
-    static const char* const KIND[6] = { "MENUS", "TEXT", "BUTTONS", "BUBBLES", "XP TILES", "PETS" };
+    static const char* const KIND[6] = { "MENUS", "TEXT", "BUTTONS", "LABELS", "TILES", "LIST" };
     int8_t lo, hi;
     Theme::fontRange(t, s_previewKind, lo, hi);
     int8_t cur = Theme::fontDelta(s_previewKind);
@@ -664,19 +457,7 @@ static void drawFontPreview(TFT_eSPI& t, int w, int y, int hgt) {
             Theme::drawWin95Button(t, x0 + 8 + bw + gap, sy + 2, bw, bh, "YES", false);
             break;
         }
-        case Settings::FontKind::PETS:
-            // A pet's balloon, its tail on a pet-sized box just under it.
-            Pet::drawSampleBalloon(t, x0 + ww / 2 - 11, y + hgt - 8, 22, PREVIEW_PET);
-            break;
-        case Settings::FontKind::XP_TILES: {
-            // Two of the main screen's own counter tiles.
-            int tx = x0 + 8;
-            tx += uiClearSampleTile(t, tx, sy + 2, "FLOCK 2", Theme::colorFor(DetectionType::FLOCK)) + 4 * Theme::xpTileScale();
-            uiClearSampleTile(t, tx, sy + 2, "RING 5", Theme::colorFor(DetectionType::RING));
-            break;
-        }
         default:
-            Squachy::drawSampleBubble(t, x0 + ww / 2, sy + 2, PREVIEW_SAY);
             break;
     }
     t.setTextFont(1);
@@ -813,16 +594,9 @@ static const ConfirmText CONFIRMS[] = {
     { SettingsRow::CALIBRATE, "RECALIBRATE?",
       "Replaces the touch calibration",
       "you are using right now.", "CALIBRATE" },
-    // The second line is the part worth stopping for. Outfits earned by
-    // detection count are gated on the lifetime total, so zeroing it takes
-    // them away again; the ones earned by finding something are not, and
-    // stay put.
     { SettingsRow::RESET_STATS, "RESET STATS?",
       "Clears every detection total.",
-      "Outfits earned by count re-lock.", "RESET" },
-    { SettingsRow::REPLAY_INTRO, "REPLAY INTRO?",
-      "Runs the first-boot walkthrough",
-      "again, from the top.", "REPLAY" },
+      "This cannot be undone.", "RESET" },
 };
 static const uint8_t CONFIRMS_N = sizeof(CONFIRMS) / sizeof(CONFIRMS[0]);
 
@@ -932,7 +706,7 @@ void uiSettingsOpenPage(SettingsPage p) {
 
 SettingsPage uiSettingsCurrentPage() { return s_page; }
 SettingsPage uiSettingsParentPage() {
-    if (s_page == SettingsPage::FONTS || s_page == SettingsPage::ALERT_CARD) return SettingsPage::APPEARANCE;
+    if (s_page == SettingsPage::FONTS) return SettingsPage::APPEARANCE;
     return SettingsPage::MAIN;
 }
 
@@ -962,28 +736,14 @@ static void drawPinnedBack(TFT_eSPI& t, int screenW, int screenH) {
     t.setTextFont(1);
     t.setTextSize(Theme::compact() ? 1 : Theme::uiMenuTextSize(t));
     t.setTextColor(Theme::CYAN, Theme::BG);
-    // The DESK MODE page splits the strip: OK on the left goes straight out
-    // to wherever Settings was opened from, the desk or the main screen; UP
-    // on the right is the usual one level up.
-    if (s_page == SettingsPage::DESK) {
-        const int half = w / 2;
-        t.drawFastVLine(x + half, y + 4, h - 8, Theme::PURPLE);
-        t.setCursor(x + (half - t.textWidth("[ OK ]")) / 2, y + (h - t.fontHeight()) / 2);
-        t.print("[ OK ]");
-        t.setCursor(x + half + (half - t.textWidth("[ UP ]")) / 2, y + (h - t.fontHeight()) / 2);
-        t.print("[ UP ]");
-        return;
-    }
     const char* lbl = (s_page == SettingsPage::MAIN) ? "[ BACK ]" : "[ UP ]";
     t.setCursor(x + (w - t.textWidth(lbl)) / 2, y + (h - t.fontHeight()) / 2);
     t.print(lbl);
 }
 
 bool uiSettingsTapPinnedOk(int x, int y, int screenW, int screenH) {
-    if (s_page != SettingsPage::DESK) return false;
-    int bx, by, bw, bh;
-    pinnedBackRect(screenW, screenH, bx, by, bw, bh);
-    return x >= bx && x < bx + bw / 2 && y >= by && y < by + bh;
+    (void)x; (void)y; (void)screenW; (void)screenH;
+    return false;
 }
 
 bool uiSettingsTapPinnedBack(TFT_eSPI& t, int x, int y, int screenW, int screenH) {
@@ -1181,9 +941,6 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
     danger = false;
     value  = nullptr;
     switch (r) {
-        case SettingsRow::THEME:
-            label = "THEME"; value = Theme::kPalettes[Settings::paletteIndex()].name;
-            break;
         case SettingsRow::SYSTEM:
             label = "SYSTEM"; value = OtaCore::availableVersion()[0] ? "UPDATE >" : ">";
             break;
@@ -1194,45 +951,6 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
             break;
         case SettingsRow::HUNT_TARGET:
             label = "HUNTING"; value = s_huntLabel;
-            break;
-        case SettingsRow::BACKGROUND:
-            label = "BACKGROUND"; value = Settings::backgroundName(Settings::background());
-            break;
-        case SettingsRow::DESK_OPEN:
-            label = "OPEN DESK"; value = ">";
-            break;
-        case SettingsRow::DESK_BACKGROUND:
-            label = "BACKGROUND"; value = Settings::backgroundName(Settings::deskBackground());
-            break;
-        case SettingsRow::CLOCK_FONT:
-            label = "CLOCK FONT"; value = Settings::clockFontName();
-            break;
-        case SettingsRow::CLOCK_SIZE:
-            label = "CLOCK SIZE"; value = Settings::clockSizeName();
-            break;
-        case SettingsRow::CLOCK_BACKDROP:
-            label = "CLOCK BG"; value = Settings::clockBackdropName();
-            break;
-        case SettingsRow::CLOCK_FORMAT:
-            label = "CLOCK FORMAT"; value = Settings::clock24Hour() ? "24 HOUR" : "12 HOUR";
-            break;
-        case SettingsRow::DESK_ALERT:
-            label = "DESK ALERT"; value = Settings::deskAlertName();
-            break;
-#if SQUACH_MESH
-        case SettingsRow::DESK_SQUAD:
-            label = "SQUAD ON DESK"; value = Settings::deskSquad() ? "ON" : "OFF";
-            break;
-        case SettingsRow::DESK_CROWD:
-            label = "HOW MANY"; value = Settings::deskCrowdLabel();
-            break;
-        // With one visitor. A crowd of them always chats, as on the main screen.
-        case SettingsRow::DESK_VISIT:
-            label = "VISITOR"; value = Settings::deskFullVisit() ? "FULL VISIT" : "CHATS";
-            break;
-#endif
-        case SettingsRow::BACKGROUND_LOCK:
-            label = "LOCK BACKGROUND"; value = Settings::backgroundLocked() ? "ON" : "OFF";
             break;
         case SettingsRow::BRIGHTNESS:
             label = "BRIGHT"; value = stepperValue(r, valBuf, valBufN);
@@ -1250,9 +968,6 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
             break;
         case SettingsRow::ROTATION_LOCK:
             label = "ROTATION LOCK"; value = Settings::rotationLocked() ? "ON" : "OFF";
-            break;
-        case SettingsRow::BORING_MODE:
-            label = "TERMINAL MODE"; value = Settings::boringMode() ? "ON" : "OFF";
             break;
         case SettingsRow::CONFIDENCE:
             label = "ALERT FILTER"; value = Settings::minConfidenceLabel();
@@ -1314,52 +1029,6 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
             }
             break;
 #endif
-#if SQUACH_MESH
-        // ---- the FIELD JOURNAL ------------------------------------------------
-        case SettingsRow::JOURNAL:
-            label = "FIELD JOURNAL";
-            snprintf(valBuf, valBufN, "%u/%u MET", (unsigned)Encounters::kindsMet(), (unsigned)Encounters::Kind::COUNT);
-            value = valBuf;
-            break;
-        case SettingsRow::ENCOUNTERS:
-            // Named in full where it sits among other things.
-            label = s_page == SettingsPage::JOURNAL ? "ENCOUNTERS" : "RANDOM ENCOUNTERS"; value = Encounters::levelName();
-            break;
-        case SettingsRow::FREE_ROLL:
-            label = "FREE ROLL";
-            if (Encounters::level() == 0)      value = "OFF";
-            else if (Encounters::freeReady())  value = "READY";
-            else {
-                const unsigned m = Encounters::freeInMin();
-                snprintf(valBuf, valBufN, "IN %uH %02uM", m / 60, m % 60);
-                value = valBuf;
-            }
-            break;
-        case SettingsRow::JOURNAL_0: case SettingsRow::JOURNAL_1: case SettingsRow::JOURNAL_2:
-        case SettingsRow::JOURNAL_3: case SettingsRow::JOURNAL_4: case SettingsRow::JOURNAL_5:
-        case SettingsRow::JOURNAL_6: case SettingsRow::JOURNAL_7: case SettingsRow::JOURNAL_8:
-        case SettingsRow::JOURNAL_9: {
-            const Encounters::Kind k = (Encounters::Kind)((uint8_t)r - (uint8_t)SettingsRow::JOURNAL_0);
-            const uint16_t n = Encounters::met(k);
-            if (!n) {
-                label = "???";
-                value = Encounters::tierName(Encounters::tierOf(k));
-            } else {
-                label = Encounters::name(k);
-                char when[16] = "";
-                if (Encounters::firstEpoch(k)) Clock::formatEpochStamp(Encounters::firstEpoch(k), when, sizeof when);
-                const uint16_t sh = Encounters::shinies(k);
-                if (k == Encounters::Kind::ELDER && Encounters::photos())
-                    snprintf(valBuf, valBufN, "x%u  %u PHOTO%s", (unsigned)n, (unsigned)Encounters::photos(), Encounters::photos() == 1 ? "" : "S");
-                else if (sh)
-                    snprintf(valBuf, valBufN, "x%u  %s  *%u SHINY", (unsigned)n, when, (unsigned)sh);
-                else
-                    snprintf(valBuf, valBufN, "x%u  %s", (unsigned)n, when);
-                value = valBuf;
-            }
-            break;
-        }
-#endif
 #if defined(CYD_GPS) || defined(TWATCH_S3)
         // ---- the WARDRIVE page ----------------------------------------------
         case SettingsRow::WD_GPS:
@@ -1389,9 +1058,6 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
             value = "AT SQUACHWATCH.COM";
             break;
 #endif
-        case SettingsRow::EXT_SCREEN:
-            label = "EXT SCREEN"; value = Settings::extScreen() ? "ON" : "OFF";
-            break;
         case SettingsRow::PRIVACY:
             label = "PRIVACY MODE"; value = Settings::privacyMode() ? "ON" : "OFF";
             break;
@@ -1451,19 +1117,6 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
             // zone is one tap back rather than a lap of the world.
             label = "ZONE <  >"; value = Settings::timeZoneName();
             break;
-        case SettingsRow::REPLAY_INTRO:
-            label = "REPLAY INTRO";
-            break;
-        case SettingsRow::SHOW_OFF:
-            label = "SHOW OFF";
-            break;
-        case SettingsRow::SHADES_COLOR:
-            label = "SHADES COLOR"; value = Squachy::shadesColorName();
-            break;
-        // "SIZE" rather than "SQUACHY SIZE": this row is already under the
-        // SQUACHY heading, and the longer label plus "MEDIUM" overruns a
-        // 240px portrait row by two pixels at text size 2.
-        case SettingsRow::SQUACHY_SIZE:
             label = "SIZE"; value = Settings::squachySizeLabel();
             break;
 #if SQUACH_MESH
@@ -1473,8 +1126,8 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
             // this row cannot disagree with the nameplate. There used to be
             // a second row, NICKNAME, cycling the curated list on its own;
             // once a name was typed it changed something nothing showed.
-            label = "NAME";
-            value = Squachy::nickname();
+            label = "BOARD NAME";
+            value = BoardName::custom() ? BoardName::custom() : "NOT SET";
             break;
         }
         case SettingsRow::SQUACHMESH:
@@ -1482,63 +1135,6 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
             value = Settings::meshSummary();
             break;
 #endif
-        case SettingsRow::OUTFIT:
-        case SettingsRow::PET:
-            label = r == SettingsRow::OUTFIT ? "OUTFIT" : "PET";
-            if (Squachy::jailed()) {
-                // Serving time: both rows say how long, and neither moves.
-                const uint32_t left = (Squachy::jailLeftMs() + 999) / 1000;
-                snprintf(valBuf, valBufN, "SERVING %u:%02u", (unsigned)(left / 60), (unsigned)(left % 60));
-                value = valBuf;
-            } else if (r == SettingsRow::OUTFIT) {
-                snprintf(valBuf, valBufN, "%s (%u/%u)", Squachy::outfitName(),
-                         (unsigned)Squachy::unlockedOutfitCount(), (unsigned)Squachy::outfitCount());
-                value = valBuf;
-            } else {
-                value = Squachy::petName();
-            }
-            break;
-        case SettingsRow::BANTER:
-            label = "BANTER";
-            value = Settings::banterName();
-            break;
-        case SettingsRow::DET_STYLE:
-            label = "DETECTIONS";
-            value = Settings::detXp() ? "XP" : "CLASSIC";
-            break;
-        case SettingsRow::LAVA_LAMP:
-            label = "LAVA LAMP";
-            value = Settings::lavaLamp() ? "ON" : "OFF";
-            break;
-        case SettingsRow::SEASONAL:
-            label = "SEASONAL";
-            value = Settings::seasonal() ? "AUTO" : "OFF";
-            break;
-        case SettingsRow::VIEW_DIARY:
-            label = "SQUACHY'S DIARY";
-            break;
-        case SettingsRow::BINGO: {
-            label = "BINGO";
-            static char bingoVal[12];
-            snprintf(bingoVal, sizeof bingoVal, "%u/16 >", (unsigned)Bingo::markedCount());
-            value = bingoVal;
-            break;
-        }
-        case SettingsRow::CRYPTID_GUIDE:
-            label = "CRYPTID FIELD GUIDE";
-            value = Squachy::mothmanUnlocked() ? "1/1 >" : "0/1 >";
-            break;
-        case SettingsRow::DEX: {
-            label = "SQUACHY-DEX";
-            static char dexVal[12];
-            snprintf(dexVal, sizeof dexVal, "%u/%u >", (unsigned)s_dexCaught, (unsigned)Dex::ENTRIES);
-            value = dexVal;
-            break;
-        }
-        case SettingsRow::DESK_MODE:
-            label = "DESK SETTINGS";
-            value = ">";
-            break;
         case SettingsRow::RESET_STATS:
             label = "RESET STATS";
             snprintf(valBuf, valBufN, "%lu total", (unsigned long)eng.lifetimeTotal());
@@ -1548,30 +1144,12 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
         case SettingsRow::APPEARANCE:
             label = "APPEARANCE"; value = ">";
             break;
-        case SettingsRow::AURA:
-            label = "AURA"; value = Settings::auraShown() ? "LIT" : "OUT";
-            break;
         case SettingsRow::FONTS:
             label = "FONTS"; value = ">";
-            break;
-        case SettingsRow::ALERT_CARD:
-            label = "ALERT CARD"; value = ">";
-            break;
-        case SettingsRow::ALERT_STYLE:
-            label = "STYLE"; value = AlertSkin::name(Settings::alertSkin());
-            break;
-        case SettingsRow::ALERT_MOTION:
-            label = "OPEN WITH ANIMATION"; value = Settings::alertAnimate() ? "YES" : "NO";
-            break;
-        case SettingsRow::ALERT_DESK:
-            label = "SUNSET BEHIND"; value = Settings::alertSunset() ? "YES" : "NO";
             break;
         case SettingsRow::FONT_MENUS:   label = "MENUS";   value = nullptr; break;
         case SettingsRow::FONT_TEXT:    label = "TEXT";    value = nullptr; break;
         case SettingsRow::FONT_BUTTONS: label = "BUTTONS"; value = nullptr; break;
-        case SettingsRow::FONT_BUBBLES: label = "BUBBLES"; value = nullptr; break;
-        case SettingsRow::FONT_XP:      label = "XP TILES"; value = nullptr; break;
-        case SettingsRow::FONT_PETS:    label = "PETS"; value = nullptr; break;
         case SettingsRow::FONT_PREVIEW: label = "PREVIEW"; value = nullptr; break;
         case SettingsRow::BACK:
             label = "< BACK";
@@ -1590,7 +1168,6 @@ void uiSettingsTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng) {
     // uses for the crowd's tap targets.
     s_hasWatch = eng.watchKind() != DetectionEngine::WatchKind::NONE;
     s_hasHunt  = eng.huntKind()  != DetectionEngine::WatchKind::NONE;
-    s_dexCaught = uiDexCaught(eng);
     char pv[40];
     if (s_hasWatch) { strncpy(s_watchLabel, Privacy::name(eng.watchLabel(), pv, sizeof pv), sizeof(s_watchLabel) - 1); s_watchLabel[sizeof(s_watchLabel) - 1] = 0; }
     if (s_hasHunt)  { strncpy(s_huntLabel,  Privacy::name(eng.huntLabel(),  pv, sizeof pv), sizeof(s_huntLabel)  - 1); s_huntLabel[sizeof(s_huntLabel)  - 1] = 0; }
@@ -1604,7 +1181,6 @@ void uiSettingsTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng) {
     // blending the shared palette toward BG, not per-pixel alpha,
     // which TFT_eSPI can't do cheaply). 179/256 =~ 70% toward BG, i.e.
     // the effect reads at roughly 30% of its normal strength.
-    Theme::Palette saved = Theme::dimPaletteForOverlay(179);
         // The background starts at the TOP OF THE SCREEN, not at the body's own
     // top. Those first sixteen rows used to be the title bar's; nothing owns
     // them now except the two corner buttons, which draw their own opaque
@@ -1615,31 +1191,13 @@ void uiSettingsTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng) {
     // Only the BACKGROUND moves. Everything else on this screen still
     // begins where it did, so no content shifts.
     const int bgTop = 0;
-if (!Theme::stillBackdrop(t)) switch (Settings::background()) {
-        case Settings::Background::STARFIELD: Theme::drawStarfield(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::TOASTERS:   Theme::drawFlyingToasters(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::AQUARIUM:   Theme::drawAquarium(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::TERMINAL:   Theme::drawTerminalLog(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::FIREFLIES:  Theme::drawFireflies(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::FIRE:       Theme::drawFire(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::SNOWFALL:   Theme::drawSnowfall(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::SPECTRUM:   Theme::drawGibson(t, now, bgTop, bodyBottom, eng); break;
-        case Settings::Background::SYNTHWAVE: Theme::drawSynthwave(t, now, bgTop, bodyBottom); break;
-        // Fills rather than skips -- see the note in drawActiveBackground.
-        case Settings::Background::BLACK:      t.fillRect(0, bgTop, t.width(), bodyBottom - bgTop, Theme::BG); break;
-        default:                               Theme::drawDigitalRain(t, now, bgTop, bodyBottom, true); break;
-    }
-    Theme::restorePalette(saved);
+    t.fillRect(0, bgTop, t.width(), bodyBottom - bgTop, Theme::BG);
 
     const char* pageTitle = ">> SETTINGS <<";
     if (s_page == SettingsPage::APPEARANCE) pageTitle = ">> APPEARANCE <<";
     else if (s_page == SettingsPage::SYSTEM) pageTitle = ">> SYSTEM <<";
-    else if (s_page == SettingsPage::DESK)   pageTitle = ">> DESK SETTINGS <<";
-    else if (s_page == SettingsPage::WATCH)  pageTitle = ">> WATCH SETTINGS <<";
     else if (s_page == SettingsPage::FONTS)  pageTitle = ">> FONTS <<";
-    else if (s_page == SettingsPage::ALERT_CARD) pageTitle = ">> ALERT CARD <<";
     else if (s_page == SettingsPage::WARDRIVE) pageTitle = ">> WARDRIVE <<";
-    else if (s_page == SettingsPage::JOURNAL) pageTitle = ">> FIELD JOURNAL <<";
     Theme::drawTitleBar(t, pageTitle);
 
     // +6, not +4: four group headers plus the two tracking rows.
@@ -1670,9 +1228,7 @@ if (!Theme::stillBackdrop(t)) switch (Settings::background()) {
             if (off) {
                 drawRow(t, w, y, itemH, label, "terminal", false, Theme::W95_SHADOW, h > w);
             } else if (isTwoLineRow(items[idx].row)) {
-                drawTwoLineRow(t, w, y, itemH, label, value, groupColor(items[idx].group),
-                               items[idx].row == SettingsRow::BACKGROUND ||
-                               items[idx].row == SettingsRow::DESK_BACKGROUND);
+                drawTwoLineRow(t, w, y, itemH, label, value, groupColor(items[idx].group), false);
             } else if (isFontRow(items[idx].row)) {
                 drawFontRow(t, w, y, itemH, label, fontKindFor(items[idx].row), groupColor(items[idx].group));
             } else if (isStepperRow(items[idx].row)) {

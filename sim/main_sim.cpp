@@ -21,34 +21,24 @@
 
 #include <TFT_eSPI.h>
 #include "theme.h"
-#include "december.h"
 #include "settings.h"
-#include "squachy.h"
-#include "pet.h"
 #include "detection.h"
 #include "detection_info.h"
 #include "info_card.h"
-#include "ui_clear.h"
-#include "encounters.h"
 #include "ui_log.h"
+#include "ui_home.h"
 #include "ui_alert.h"
 #include "ui_settings.h"
 #include "sim_detections.h"
 #include "sim_remote_id.h"
 #include "trail.h"
 #include "places.h"   // simMakeDetection(), for --alert on a kind the seeds lack
-#include "ui_diary.h"
 #include "ui_hunt.h"
 #include "ui_rawscan.h"
 #include "squachmesh.h"
 #include "ui_phone.h"
 #include "qwerty.h"
 #include "ui_meshmenu.h"
-#include "ui_bingo.h"
-#include "ui_dex.h"
-#include "dex.h"
-#include "regulars.h"
-#include "bingo.h"
 #include "blackbox.h"
 #include "ui_meshwarn.h"
 #include "ui_meshphrase.h"
@@ -61,8 +51,6 @@
 #include "ui_colorcheck.h"
 #include "ui_diagnostics.h"
 #include "gnss.h"
-#include "ui_desk.h"
-#include "ui_outfit.h"
 #include "ui_zone.h"
 #include "clock.h"
 #include "ui_boot.h"
@@ -77,12 +65,10 @@
 #include "ui_invite.h"
 #include "ui_update.h"
 #include "ui_wifipass.h"
-#include "ui_outfit_unlock.h"
 #include "ui_sysprops.h"
 #include "ota_core.h"
 #include "ui_wifinets.h"
 #include "ui_myalerts.h"
-#include "ui_cryptid_guide.h"
 #include "my_alerts.h"
 #include "png_writer.h"
 #include "touch_cal.h"
@@ -134,9 +120,6 @@ static void seedDetections(DetectionEngine& eng) {
         d.active    = (i >= 4) ? false : true;
         d.prevRssi  = (int8_t)(d.rssi - (i % 3 == 0 ? 7 : (i % 3 == 1 ? -8 : 1)));
         eng.postBle(d);
-        // The Ring is a regular: seen on three days, so the LOG names it.
-        if (seeds[i].type == DetectionType::RING)
-            for (uint32_t day = 20000; day < 20003; day++) Regulars::noteOnDay(d.mac, d.type, day);
     }
 
     // Give the drone an actual Remote ID broadcast to have decoded, through
@@ -271,78 +254,49 @@ static void gpsFeed(uint32_t nowMs) {
     for (const char* line : BURST) Gnss::sentence(line, nowMs);
 }
 
-// SQUACHSIM_LORACH: the channel chip's pick for network `net` (0 Meshtastic,
-// 1 MeshCore), set the way a tap leaves it -- by name in the settings store --
-// and both picks cleared first, because the NVS shim may remember a run.
 
 static void usage() {
     fprintf(stderr,
         "usage: squachsim <screen> [out.png] [options]\n"
-        "  screens: clear log alert settings detfilter power diary hunt rawscan watchalert colorcheck boot phone meshmenu meshwarn bingo dex touchcal icons lora\n"
-        "  lora              the T-Deck's LORA page on a made-up band (sim/lora_sim.cpp), at\n"
-        "                    Bluff Creek; render it --size 320x240. --tab 1 opens MESHCORE.\n"
-        "                    SQUACHSIM_LORAQUIET=s: no packets for s seconds before the capture\n"
-        "                    SQUACHSIM_LORATYPE=TEXT: typed from the capture, then Enter\n"
-        "                    SQUACHSIM_LORATX=1: LORA TX on; SQUACHSIM_LORANEW=n: the NEW badge\n"
-        "                    SQUACHSIM_LORACH=name: the channel chip picks that channel of the\n"
-        "                    open tab's network (Yowie, #sasquatch, RidgeCrew); unset = default\n"
-        "  lorachat          the T-Deck's LORA CHATS with its compose line (--size 320x240);\n"
-        "                    --tab, SQUACHSIM_LORATYPE, SQUACHSIM_LORATX and SQUACHSIM_LORACH as lora\n"
-        "  lorasettings      the T-Deck's LORA SETTINGS page (--size 320x240): --scroll n moves it n rows,\n"
-        "                    --tap f:x:y taps it, SQUACHSIM_LORATYPE types into an open edit line\n"
-        "                    ('|' is Enter), SQUACHSIM_LORAREST=1 says the radios are resting\n"
-        "  dex               --pose N opens entry N\'s card (1-17); 0 is the index\n"
+        "  screens: clear log alert info settings detfilter power security ignorelist light\n"
+        "           zonecard hunt rawscan phone meshmenu squad roster meshwarn phrase compose\n"
+        "           watchalert colorcheck icons diagnostics boot update nudge squadupdate invite\n"
+        "           wifipass sysprops wifinets myalerts alertkbd wifiadd sensing touchcal\n"
         "  myalerts          MY ALERTS with three patterns (SQUACHSIM_MYALERTS_EMPTY=1: none)\n"
-        "  fieldguide        the CRYPTID FIELD GUIDE, nobody found yet; --pet 7 renders it with\n"
-        "                    Mothman found (--pet 7 on clear puts him out; --outfit 20/21 his two)\n"
         "  alertkbd          ...and its keyboard, typing a pattern\n"
         "  touchcal          the touch calibration, played by a scripted finger:\n"
         "                    --frames skips that many 66 ms frames, --sequence films\n"
         "  --portrait        render 240x320 instead of 320x240\n"
-        "  --size WxH        render at another panel size, e.g. 480x320 for the 3.5in\n"
+        "  --size WxH        render at another panel size\n"
         "  --qwerty          phone screen: the QWERTY board, not the keypad\n"
         "  --msgs            messages on, with a phrase set\n"
-        "  --inbox N         ...and canned line N just arrived from the visitor\n"
+        "  --inbox N         ...and canned line N just arrived\n"
         "  --inboxtext TEXT  ...or this typed message did (A-Z 0-9 .,?!'-, up to 48)\n"
         "  --phrase-mode N   phrase screen: 0 show, 1 rolled, 2 picking a word, 3 picking a letter\n"
-        "  --bg N            background style 0..9 (see Settings::Background)\n"
-        "  --theme N         palette index\n"
-        "  --skin N          the alert card's window: 0 TRAIL, 1-11 the skins (alert_skin.h)\n"
-        "  --motion N        the alert card's opening: 0 animated, 2 none\n"
-        "  SQUACHSIM_BROWSE=1  the alert card as ALERT CARD > STYLE shows it: the browser strip\n"
-        "  --plain           a plain desk behind the alert card's window\n"
         "  --alert N         DetectionType the ALERT screen fires on\n"
         "  --first / --night / --lastfree   the ALERT card's banners\n"
         "                    SQUACHSIM_SNOOZE=1: SNOOZE tapped, the four time chips up\n"
         "                    SQUACHSIM_QUEUE=N: N catches waiting, the last arriving 1 s in\n"
         "                    SQUACHSIM_TOAST=\"HEAD|sub\": a toast over CLEAR\n"
-        "  --noseed          no detections at all -- CLEAR's idle state\n"
-        "  --gps             a fresh GPS fix: CLEAR's GPS label, DIAGNOSTICS' GPS lines,\n"
-        "                    the ALERT card's place\n"
-        "  --pet N           companion: 0 off, 1 VAPOR SHAGGY, 2 the yeti, 3 C1iPPY, 4 T0@$TY, 5 the ball, 6 MEATY\n"
-        "  --peer N          draw a visiting SquachMesh peer in outfit N\n"
-        "  --peername NAME   give that visitor a custom name\n"
-        "  --crowd N         clear screen: N squad members in range, roaming with ours\n"
-        "  --ondesk          desk screen: the squad under the clock (DESK MODE > SQUAD ON DESK)\n"
+        "  --noseed          no detections at all\n"
+        "  --gps             a fresh GPS fix\n"
+        "  --crowd N         N squad members in range\n"
         "  --tab N           sysprops screen: 0 update, 1 notes, 2 board\n"
-        "  --beacons         turn IBEACON on, which gives it a counter column\n"
+        "  --beacons         turn IBEACON on\n"
         "  --from NAME       sysprops screen: heard from that squad member, not the site\n"
-        "  --frames N        animation warm-up frames before capture (default 90)\n"
-        "  --onboard         let Squachy's first-boot walkthrough run\n"
+        "  --frames N        warm-up frames before capture (default 90)\n"
         "  --sequence N      capture N consecutive frames instead of one\n"
-        "  --tap F:X:Y       tap x,y on frame F: Squachy if he is there, else the background\n"
-        "  --raw PATH        write raw RGB888 frames to PATH instead of PNGs --\n"
-        "                    what the GUI consumes, no encode/decode on either side\n");
+        "  --tap F:X:Y       tap x,y on frame F (the main screen's menu)\n"
+        "  --raw PATH        write raw RGB888 frames to PATH instead of PNGs\n");
 }
 
-namespace Squachy { extern uint32_t t3DejaEvery; }
 
 int main(int argc, char** argv) {
     if (argc < 2) { usage(); return 2; }
     std::string screen  = argv[1];
     std::string outPath = (argc > 2 && argv[2][0] != '-') ? argv[2] : "squachsim.png";
 
-    bool portrait = false, onboard = false, showoff = false, qwerty = false;
+    bool portrait = false, qwerty = false;
     // Messages: --msgs switches them on with a phrase set; --inbox N also
     // delivers canned line N from the visitor, through the real receive path.
     bool msgs = false;
@@ -350,12 +304,9 @@ int main(int argc, char** argv) {
     std::string sizeArg;   // --size WxH: render at another panel size
     int confirmRow = -1;   // settings screen: put a confirm panel up
     int scrollBy = 0;      // settings screen: scroll down N rows first
-    int bg = -1, themeIdx = -1, frames = 90, sequence = 1, outfitIdx = -1, poseIdx = -1, petIdx = -1;
+    int themeIdx = -1, frames = 90, sequence = 1, poseIdx = -1;
     int skinIdx = -1, motionIdx = -1; bool plainDesk = false;
-    // Background taps to inject during the warm-up, as frame:x:y. Every egg
-    // (the lodge, the moon, the gold toaster, the starfield eye, the aquarium
-    // shark) is reached through Theme::backgroundTap(), and until this flag
-    // none of them could be exercised without a finger on glass.
+    // Taps to inject during the warm-up, as frame:x:y.
     struct TapAt { int f, x, y; };
     TapAt taps[6]; int tapN = 0;
     // --info N renders LOG's MORE INFO panel for DetectionType N. The panel
@@ -377,10 +328,6 @@ int main(int argc, char** argv) {
     // --gps: a fresh fix from the sample file's sentences, fed just before
     // each captured frame, so CLEAR, DIAGNOSTICS and ALERT show it.
     bool gps = false;
-    // SPIKE: --peer N draws a visiting Squachy in outfit N beside our own,
-    // both at SMALL. No radio involved -- the point is to find out whether
-    // two of him fit and whether the renderer survives being called twice.
-    int peerOutfit = -1;
     // A custom name for the visitor, so the nameplate under his feet shows
     // the thing custom names exist for: a name that travelled here from
     // somebody else's device.
@@ -388,7 +335,6 @@ int main(int argc, char** argv) {
     int crowdN = 0;
     int tabIdx = 0;
     bool beacons = false;
-    bool onDesk  = false;
     std::string heardFrom;
     std::string inboxText;
     // --type feeds the payphone a tap sequence: digits are key presses,
@@ -403,19 +349,14 @@ int main(int argc, char** argv) {
         else if (a == "--msgs") msgs = true;
         else if (a == "--inbox" && i + 1 < argc) inboxLine = atoi(argv[++i]);
         else if (a == "--phrase-mode" && i + 1 < argc) phraseMode = atoi(argv[++i]);
-        else if (a == "--onboard") onboard = true;
-        else if (a == "--bg" && i + 1 < argc) bg = atoi(argv[++i]);
         else if (a == "--theme" && i + 1 < argc) themeIdx = atoi(argv[++i]);
         else if (a == "--skin" && i + 1 < argc) skinIdx = atoi(argv[++i]);
         else if (a == "--motion" && i + 1 < argc) motionIdx = atoi(argv[++i]);
         else if (a == "--plain") plainDesk = true;
-        else if (a == "--outfit" && i + 1 < argc) outfitIdx = atoi(argv[++i]);
-        else if (a == "--pet" && i + 1 < argc) petIdx = atoi(argv[++i]);
         else if (a == "--pose" && i + 1 < argc) poseIdx = atoi(argv[++i]);
         else if (a == "--frames" && i + 1 < argc) frames = atoi(argv[++i]);
         else if (a == "--sequence" && i + 1 < argc) sequence = atoi(argv[++i]);
         else if (a == "--raw" && i + 1 < argc) rawPath = argv[++i];
-        else if (a == "--showoff") showoff = true;
         else if (a == "--confirm" && i + 1 < argc) confirmRow = atoi(argv[++i]);
         else if (a == "--info" && i + 1 < argc) infoType = atoi(argv[++i]);
         else if (a == "--alert" && i + 1 < argc) alertType = atoi(argv[++i]);
@@ -424,12 +365,10 @@ int main(int argc, char** argv) {
         else if (a == "--lastfree") alertLastFree = true;
         else if (a == "--noseed") noSeed = true;
         else if (a == "--gps") gps = true;
-        else if (a == "--peer" && i + 1 < argc) peerOutfit = atoi(argv[++i]);
         else if (a == "--peername" && i + 1 < argc) peerName = argv[++i];
         else if (a == "--crowd" && i + 1 < argc) crowdN = atoi(argv[++i]);
         else if (a == "--tab" && i + 1 < argc) tabIdx = atoi(argv[++i]);
         else if (a == "--beacons") beacons = true;
-        else if (a == "--ondesk") onDesk = true;
         else if (a == "--from" && i + 1 < argc) heardFrom = argv[++i];
         else if (a == "--inboxtext" && i + 1 < argc) inboxText = argv[++i];
         else if (a == "--type" && i + 1 < argc) typeSeq = argv[++i];
@@ -442,8 +381,6 @@ int main(int argc, char** argv) {
         else if (a == "--size" && i + 1 < argc) sizeArg = argv[++i];
     }
     if (sequence < 1) sequence = 1;
-    // SQUACHSIM_XMAS=1 shows the December look whatever the date (december.h).
-    if (const char* xm = getenv("SQUACHSIM_XMAS")) December::setForce((uint8_t)atoi(xm));
 
     // --size WxH renders at another panel's dimensions. Every screen already
     // composes itself against t.width()/t.height(), so this shows the 3.5"'s
@@ -471,7 +408,6 @@ int main(int argc, char** argv) {
 
     Settings::load();
     Clock::begin();
-    Regulars::begin();
     // Settings' own cycle* mutators are the only public way in, so walk
     // them to the requested index rather than reaching past the API.
     if (themeIdx >= 0) while ((int)Settings::paletteIndex() != themeIdx % (int)Theme::PALETTE_COUNT) Settings::cyclePalette();
@@ -481,79 +417,7 @@ int main(int argc, char** argv) {
     if (skinIdx >= 0) Settings::setAlertSkin((uint8_t)skinIdx);
     if (motionIdx >= 0 && (motionIdx != 2) != Settings::alertAnimate()) Settings::toggleAlertAnimate();
     if (plainDesk == Settings::alertSunset()) Settings::toggleAlertSunset();
-    // SQUACHSIM_BORING=1: BORING MODE on -- the backdrop with nobody on it.
-    if (getenv("SQUACHSIM_BORING") && !Settings::boringMode()) Settings::toggleBoringMode();
-    if (bg >= 0) {
-        const int want = bg % (int)Settings::BACKGROUND_COUNT;
-        // BLACK only exists while BORING MODE is on, so asking for it here
-        // means asking for that mode too -- which is also the honest render,
-        // since it is the only way a real device can show this screen.
-        if (want == (int)Settings::Background::BLACK && !Settings::boringMode())
-            Settings::toggleBoringMode();
-        // Bounded. This used to spin until it matched, which was fine while
-        // every index was reachable and became an infinite loop the moment
-        // one was not.
-        for (int i = 0; i < (int)Settings::BACKGROUND_COUNT; i++) {
-            if ((int)Settings::background() == want) break;
-            Settings::cycleBackground();
-        }
-        // A retired slot is still a valid number but no longer in the ring,
-        // so the loop above runs out and leaves you looking at whatever it
-        // stopped on. Silently rendering a different background than the one
-        // asked for is how a screenshot ends up mislabelled.
-        if ((int)Settings::background() != want)
-            fprintf(stderr, "--bg %d is not selectable (retired?) -- rendered %s instead\n",
-                    want, Settings::backgroundName(Settings::background()));
-    }
 
-    // Outfits are gated behind lifetime-detection thresholds, so unlock
-    // the lot before walking to the one asked for -- same "use the
-    // public mutators rather than reach past the API" approach the
-    // theme/background options above take. A fresh Preferences starts
-    // at index 0 (NONE), so N cycles lands on N.
-    if (outfitIdx >= 0) {
-        Squachy::unlockAllOutfits();
-        for (int k = 0; k < outfitIdx; k++) Squachy::cycleOutfit();
-        // The master unlock lights the aura too. A render of an outfit is a
-        // render of the outfit -- the gallery, the demo clips -- so put it
-        // out unless SQUACHSIM_LEGEND asked for it.
-        if (!getenv("SQUACHSIM_LEGEND") && Settings::auraShown()) Settings::toggleAura();
-    }
-    // --pet N picks the companion: 0 off, 1 VAPOR SHAGGY, 2 the yeti. The
-    // unlock comes with it, the same way --outfit unlocks what it selects.
-    if (petIdx >= 0) {
-        Squachy::unlockPet();
-        if (petIdx == (int)Squachy::PetId::CLIPPY) Squachy::unlockClippy(nullptr);
-        if (petIdx == (int)Squachy::PetId::TOASTER) Squachy::unlockToaster(nullptr);
-        if (petIdx == (int)Squachy::PetId::BALL) Squachy::unlockBall();
-        if (petIdx == (int)Squachy::PetId::MEATY) Squachy::unlockMeaty(nullptr);
-        if (petIdx == (int)Squachy::PetId::MOTHMAN) Squachy::unlockMothman();
-        for (int k = 0; k < (int)Squachy::PetId::COUNT && (int)Squachy::petChoice() != petIdx; k++) Squachy::cyclePet();
-    }
-
-    SquachMesh::Peer guest{};
-    if (peerOutfit >= 0) {
-        guest.nick = 4; guest.outfit = (uint8_t)peerOutfit; guest.shade = 1;
-        guest.custom = !peerName.empty();
-        // SQUACHSIM_PEERAURA=1: the visitor is a Legend with his aura lit.
-        guest.aura = getenv("SQUACHSIM_PEERAURA") != nullptr;
-        // SQUACHSIM_PEERPHONE=1: the visitor is a phone, and wears the headset.
-        guest.phone = getenv("SQUACHSIM_PEERPHONE") != nullptr;
-        snprintf(guest.name, sizeof(guest.name), "%s", peerName.c_str());
-        uiClearSetGuest(&guest);
-    }
-    // SQUACHSIM_GOBLIN=Name[,level,hue,hat,hoard]: a Network Goblin Scout
-    // goblin visits instead (goblin.h). "Mock,12,200,0,0" is issue #37's.
-    static Goblin::Visitor goblin{};
-    if (const char* gs = getenv("SQUACHSIM_GOBLIN")) {
-        unsigned lv = 12, hue = 85, hat = 3, hoard = 4;
-        char nm[16] = "";
-        sscanf(gs, "%15[^,],%u,%u,%u,%u", nm, &lv, &hue, &hat, &hoard);
-        goblin.id = 0x12345678u; goblin.level = (uint16_t)lv; goblin.hue = (uint8_t)hue;
-        goblin.hat = (uint8_t)(hat & 31); goblin.hoard = (uint8_t)(hoard & 7);
-        snprintf(goblin.name, sizeof goblin.name, "%s", nm);
-        uiClearSetGoblin(&goblin);
-    }
 
     // Messages go through the real runtime and the real receive path; only
     // the cipher is a stand-in (sim/meshcrypto_sim.cpp). Set, not toggled,
@@ -599,7 +463,7 @@ int main(int argc, char** argv) {
         for (int k = 0; k < crowdN && k < 7; k++) {
             const uint8_t mac[6] = { 0x24, 0x0A, 0xC4, (uint8_t)(k + 1), 0x00, (uint8_t)(k + 1) };
             SquachMesh::Peer p{};
-            p.nick = (uint8_t)(3 + k * 2); p.outfit = (uint8_t)((k * 5 + 1) % Squachy::outfitCount()); p.shade = (uint8_t)(k % 4);
+            p.nick = (uint8_t)(3 + k * 2); p.outfit = 0; p.shade = 0;
             if (NAMES[k]) { p.custom = true; snprintf(p.name, sizeof p.name, "%s", NAMES[k]); }
             p.aura = k == 0 && getenv("SQUACHSIM_PEERAURA") != nullptr;   // the first of them, the Legend
             uint8_t ad[SquachMesh::LEN_MAX + 2] = { (uint8_t)(SquachMesh::COMPANY_ID & 0xFF), (uint8_t)(SquachMesh::COMPANY_ID >> 8) };
@@ -613,31 +477,8 @@ int main(int argc, char** argv) {
         MeshTalk::tick(millis());
     }
 
-    // Set rather than toggled: the NVS shim may remember a previous run.
-    if (onDesk != Settings::deskSquad()) Settings::toggleDeskSquad();
-    // The desk's HOW MANY follows --crowd, the way the main screen's does.
-    for (int g = 0; g < 10 && Settings::deskCrowd() != Settings::meshCrowd(); g++) Settings::cycleDeskCrowd();
-    if (getenv("SQUACHSIM_FULLVISIT") && !Settings::deskFullVisit()) Settings::toggleDeskFullVisit();
-    // SQUACHSIM_LEGEND=1: the Legend look, aura and all, without the catches.
-    if (getenv("SQUACHSIM_LEGEND")) Squachy::previewLegend(true);
-    // SQUACHSIM_DEJA=ms brings TH3 0N3's deja vu cat round that often.
-    if (const char* dj = getenv("SQUACHSIM_DEJA")) Squachy::t3DejaEvery = (uint32_t)atoi(dj);
-    // SQUACHSIM_BATT=54 (or 54c, on the cable): a battery for the lava lamp,
-    // the way the CBDs and the watch report theirs. Unset: no battery, as on
-    // the CYDs, and the screen is unchanged.
-    if (getenv("SQUACHSIM_BATT")) uiClearSetBatterySource([](uint8_t& pct, bool& chg) {
-        const char* b = getenv("SQUACHSIM_BATT");
-        pct = (uint8_t)atoi(b);
-        chg = strchr(b, 'c') != nullptr;
-        return true;
-    });
     // SQUACHSIM_PRIVACY=1: PRIVACY MODE on, for shots of the masked screens.
     if (getenv("SQUACHSIM_PRIVACY") && !Settings::privacyMode()) Settings::togglePrivacyMode();
-    // SQUACHSIM_TERMINAL=1: TERMINAL MODE on (the dashboard in Squachy's place).
-    // Set either way, since the NVS shim may remember a previous run.
-    if ((getenv("SQUACHSIM_TERMINAL") != nullptr) != Settings::boringMode()) Settings::toggleBoringMode();
-    // SQUACHSIM_TMSORT=3 (or 3-): the terminal LOG sorted by that heading, 0 TIME .. 3 dBm; '-' flips it.
-    if (const char* ts = getenv("SQUACHSIM_TMSORT")) uiTerminalSetSort((uint8_t)atoi(ts), strchr(ts, '-') ? -1 : 1);
     // SQUACHSIM_CLASSIC=1: DETECTIONS set to CLASSIC (NEARBY and the full counter rows).
     if (getenv("SQUACHSIM_CLASSIC") && Settings::detXp()) Settings::toggleDetXp();
     // SQUACHSIM_FONTS=mtbs: the FONTS page's four sliders, one digit each for
@@ -663,7 +504,6 @@ int main(int argc, char** argv) {
         snprintf(huSub, sizeof huSub, "%s near %s", what, who);
         snprintf(huLine, sizeof huLine, "%s says: %s!", who, what);
         Theme::showToast("HEADS-UP", huSub, Theme::AMBER, 8000);
-        Squachy::announce(huLine);
     }
     // SQUACHSIM_POWEROFF=1: the note the Freenove S3 boards show while BOOT
     // is held toward POWER OFF, for the release clip.
@@ -676,53 +516,9 @@ int main(int argc, char** argv) {
         sscanf(getenv("SQUACHSIM_TOAST"), "%23[^|]|%39[^\n]", toastHead, toastSub);
         Theme::showToast(toastHead, toastSub, Theme::AMBER, 8000);
     }
-    // SQUACHSIM_SAY="LINE": a line in his bubble as the screen opens, for
-    // comparing bubble sizes across panels.
-    if (const char* say = getenv("SQUACHSIM_SAY")) Squachy::announce(say);
-    // SQUACHSIM_ENCOUNTER=n: random encounter n (encounters.h's order) starts
-    // with the capture, as if the dice had just picked it.
-    if (const char* en = getenv("SQUACHSIM_ENCOUNTER")) Encounters::force((Encounters::Kind)atoi(en));
-    // SQUACHSIM_FREEROLL=1 puts the free roll's die on the floor, 0 takes it
-    // away. Unset, it is as the last run left it (a fresh one has it waiting).
-    if (const char* fr = getenv("SQUACHSIM_FREEROLL")) Encounters::setFree(atoi(fr) != 0);
-    // SQUACHSIM_HUSH=1: he stands still and keeps quiet, as during a visit
-    // (Squachy::setHush), so a lab clip can put its own scene around him.
-    if (getenv("SQUACHSIM_HUSH")) Squachy::setHush(true);
-    // SQUACHSIM_CLIPCATCH=TYPE: C1iPPY has just seen a catch of that type and
-    // has his expert opinion ready.
-    if (const char* cc = getenv("SQUACHSIM_CLIPCATCH")) Pet::noteCatch((uint8_t)atoi(cc));
-    // SQUACHSIM_YETI=0 or 1: the yeti pet (--pet 2) comes straight on and
-    // dances the disco (0) or the floss (1).
-    if (const char* yd = getenv("SQUACHSIM_YETI")) Pet::yetiDance((int8_t)atoi(yd));
-    // SQUACHSIM_MEATY=0..3: MEATY (--pet 6) does the igloo, the hot dog,
-    // Shake it, or splits into three.
-    if (const char* mw = getenv("SQUACHSIM_MEATY")) Pet::meatyAct((int8_t)atoi(mw));
-    // SQUACHSIM_JAIL=1: arrested as the screen opens, sirens and all; =2 is
-    // already serving, the ball in place.
-    if (const char* jl = getenv("SQUACHSIM_JAIL")) {
-        if (atoi(jl) == 2) Squachy::jailStart();
-        else Pet::arrest(SimClock::nowMs ? SimClock::nowMs : 1);
-    }
     // SQUACHSIM_LTBRIGHT=N: the STATUS LIGHT's BRIGHTNESS step, 1..7.
     if (const char* lb = getenv("SQUACHSIM_LTBRIGHT"))
         for (int g = 0; g < 8 && Settings::lightBrightness() != atoi(lb); g++) Settings::cycleLightBrightness();
-    // SQUACHSIM_CLOCK="font,size,backdrop", e.g. "1,2,3" for large Bangers over toasters.
-    if (const char* ck = getenv("SQUACHSIM_CLOCK")) {
-        int f = 0, z = 1, b = 0;
-        sscanf(ck, "%d,%d,%d", &f, &z, &b);
-        for (int g = 0; g < 4 && Settings::clockFont() != f; g++)     Settings::cycleClockFont();
-        for (int g = 0; g < 4 && Settings::clockSize() != z; g++)     Settings::cycleClockSize();
-        for (int g = 0; g < 8 && Settings::clockBackdrop() != b; g++) Settings::cycleClockBackdrop();
-    }
-    // SQUACHSIM_DESKALERT=0|1|2: DESK ALERT as CARD, BIG CARD or FULL SCREEN.
-    if (const char* da = getenv("SQUACHSIM_DESKALERT")) {
-        const int want = atoi(da);
-        for (int g = 0; g < 3; g++) {
-            const int now = Settings::deskAlertFull() ? 2 : Settings::deskAlertBig() ? 1 : 0;
-            if (now == want) break;
-            Settings::cycleDeskAlert();
-        }
-    }
     // Off by default on the board, so the counter column only exists when
     // somebody has asked for the type.
     if (beacons && !Settings::typeEnabled(DetectionType::IBEACON))
@@ -745,10 +541,6 @@ int main(int argc, char** argv) {
             }
     }
 
-    if (onboard) Squachy::trigger(Squachy::Event::BOOTED);
-    // Runs every pose he has back to back, which is the only way to see
-    // the whole set -- most are gated behind random idle rolls.
-    if (showoff) Squachy::startShowOff();
 
     // Backgrounds (matrix rain, starfield, aquarium, fire...) and
     // Squachy's idle animation all build state across frames -- a single
@@ -786,15 +578,11 @@ int main(int argc, char** argv) {
     SimClock::virtualTime = true;
     SimClock::nowMs       = now;
 
-    // The LORA page's compose line, typed: one key every two frames from the
-    // capture (SQUACHSIM_LORATYPE), then Enter.
-    // LORA SETTINGS types from frame 30 of the warm-up, after the --tap that
-    // opens an edit line, so the capture shows the line typed.
-    // LORA CHATS from frame 10, so the capture shows forty keys of it typed.
     auto tick = [&](uint32_t t) {
         SimClock::nowMs = t;
-        if      (screen == "clear")    { Theme::setRedGlyph(!Squachy::th3Unlocked()); uiClearEmoteTick(t); uiClearTick(frame, t, engine, true, false);
-                                         if (headsUp || simToast || getenv("SQUACHSIM_POWEROFF")) Theme::drawToast(frame, t); }
+        if      (screen == "clear")    { HomeStatus hs{ true, (uint8_t)Mesh::squadCount(t), MeshTalk::inbox().have && MeshTalk::inbox().unread };
+                                         uiHomeTick(frame, t, engine, hs);
+                                         if (simToast || getenv("SQUACHSIM_POWEROFF")) Theme::drawToast(frame, t); }
         else if (screen == "log") {
             const bool info = (infoType >= 0);
             const DetectionType it = info ? (DetectionType)infoType : DetectionType::UNKNOWN;
@@ -820,7 +608,7 @@ int main(int argc, char** argv) {
         // number>, and SQUACHSIM_INFO_VENDOR / _NAME pick a device page the way a
         // real row's vendor and name do. For checking the wording renders.
         else if (screen == "info") {
-            uiClearTick(frame, t, engine, true, false);
+            { HomeStatus hs{ true, 0, false }; uiHomeTick(frame, t, engine, hs); }
             const DetectionType ty = (DetectionType)(getenv("SQUACHSIM_INFO_TYPE") ? atoi(getenv("SQUACHSIM_INFO_TYPE")) : 6);
             const char* ven = getenv("SQUACHSIM_INFO_VENDOR");
             const char* nm  = getenv("SQUACHSIM_INFO_NAME");
@@ -851,18 +639,12 @@ int main(int argc, char** argv) {
         else if (screen == "security") uiSecurityTick(frame, t, engine);
         else if (screen == "ignorelist") uiIgnoreListTick(frame, t);
         else if (screen == "light")    uiLightTick(frame, t, engine);
-        else if (screen == "diary")    uiDiaryTick(frame, t, engine);
-        else if (screen == "desk")     uiDeskTick(frame, t, engine);
-        else if (screen == "zonecard") { uiClearTick(frame, t, engine, true, false); uiZoneCardDraw(frame, t); }
-        else if (screen == "holidaycard") { December::setForce(1); uiClearTick(frame, t, engine, true, false); December::cardDraw(frame, t); }
+        else if (screen == "zonecard") { HomeStatus hs{ true, 0, false }; uiHomeTick(frame, t, engine, hs); uiZoneCardDraw(frame, t); }
         else if (screen == "hunt")     uiHuntTick(frame, t, engine);
         // SQUACHSIM_SCANNING=1: still listening (the SCAN.LOG feed); =wifi for a WiFi scan.
         else if (screen == "rawscan")  uiRawScanTick(frame, t, engine, !(getenv("SQUACHSIM_SCANNING") && !strcmp(getenv("SQUACHSIM_SCANNING"), "wifi")),
                                                      !getenv("SQUACHSIM_SCANNING"));
         else if (screen == "phone")    uiPhoneTick(frame, t, engine);
-        else if (screen == "bingo")    uiBingoTick(frame, t, engine);
-        else if (screen == "dex")      uiDexTick(frame, t, engine);
-        else if (screen == "outfit")   uiOutfitTick(frame, t, engine);
         else if (screen == "meshmenu") uiMeshMenuTick(frame, t, engine);
         else if (screen == "roster" || screen == "squad") uiSquadTick(frame, t, engine);
         else if (screen == "meshwarn") uiMeshWarnTick(frame, t, engine);
@@ -948,11 +730,9 @@ int main(int argc, char** argv) {
         else if (screen == "squadupdate") uiSquadUpdateTick(frame, t, engine);
         else if (screen == "invite")   uiInviteTick(frame, t, engine);
         else if (screen == "wifipass") uiWifiPassTick(frame, t);
-        else if (screen == "petunlock" || screen == "unlock") uiOutfitUnlockTick(frame, t, engine);
         else if (screen == "sysprops") uiSysPropsTick(frame, t, engine);
         else if (screen == "wifinets") uiWifiNetsTick(frame, t);
         else if (screen == "myalerts") uiMyAlertsTick(frame, t);
-        else if (screen == "fieldguide") uiCryptidGuideDraw(frame, t);
         else if (screen == "alertkbd") uiWifiPassTick(frame, t);
         else if (screen == "wifiadd")  uiWifiAddTick(frame, t, engine);
         else if (screen == "sensing") {
@@ -960,68 +740,13 @@ int main(int argc, char** argv) {
             simSenseStep(t);
             uiSensingTick(frame, t);
         }
-        else if (screen == "poses") {
-            // Every arm movement he has, for the costume test in
-            // sim/test_outfit_poses.py: IDLE, WAVE, then each VisitPose, each at
-            // POSE_PHASES moments 125 ms apart, one per captured frame, on a flat
-            // key colour so the script can separate him from the backdrop. Run
-            // with --frames 0 and --sequence POSE_N * POSE_PHASES.
-            using VP = Squachy::VisitPose;
-            static const VP kPoses[] = {
-                VP::NONE, VP::NONE, VP::HIGH_FIVE, VP::LOW_FIVE, VP::FIST, VP::STARTLED,
-                VP::DANCE, VP::PUMP, VP::SLEEPY, VP::STRETCH, VP::LAUGH, VP::SALUTE,
-                VP::BOW, VP::HUG, VP::SAD, VP::GRR, VP::CROUCH, VP::PULL, VP::WIGGLE,
-                VP::CHEER, VP::SELFIE, VP::HOWL, VP::POINT, VP::STRAIN, VP::COVER,
-                VP::LOOK_AROUND, VP::HANDS_UP,
-            };
-            const uint32_t POSE_N = sizeof kPoses / sizeof kPoses[0];
-            const uint32_t POSE_PHASES = 8;
-            const uint32_t k = ((t - now) / STEP_MS) % (POSE_N * POSE_PHASES);
-            const uint32_t pi = (poseIdx >= 0) ? (uint32_t)poseIdx : k / POSE_PHASES;
-            const uint32_t tt = 100000u + (k % POSE_PHASES) * 125u;
-            SimClock::nowMs = tt;
-            frame.fillRect(0, 0, W, H, 0x024A);   // dark teal: no costume uses it
-            Squachy::drawWaving(frame, W / 2, H - 12, tt, 2.0f, nullptr, false, 0,
-                                /*waving*/ pi == 1, 34, false, false, false, kPoses[pi]);
-        }
-        else if (screen == "solo") {
-            // Him alone on the key colour at the main screen's scale, on the
-            // real clock, in one pose picked by --pose: for looking at a
-            // costume, and with SQUACHSIM_BENCH=1 for weighing one -- he is
-            // drawn 4000 times on a moving clock and the pixels written per
-            // frame are printed. That count is what a costume costs a board;
-            // host time is not (see the costume notes in squachy.cpp).
-            using VP = Squachy::VisitPose;
-            static const VP kP[] = { VP::NONE, VP::NONE, VP::HANDS_UP, VP::CHEER, VP::DANCE,
-                                     VP::BOW, VP::STARTLED, VP::CROUCH, VP::COVER, VP::HIGH_FIVE };
-            const int pi = poseIdx < 0 ? 0 : poseIdx % 10;
-            frame.fillRect(0, 0, W, H, 0x024A);
-            if (getenv("SQUACHSIM_BENCH")) {
-                static bool done = false;
-                if (!done) {
-                    done = true;
-                    const int N = 4000;
-                    g_simPix = 0;
-                    for (int i = 0; i < N; i++)
-                        Squachy::drawWaving(frame, W / 2, H - 14, t + 7000u + (uint32_t)i * 33u, 2.2f, nullptr, false, 0,
-                                            pi == 1, 34, false, false, false, kP[pi]);
-                    printf("BENCH pix %.0f\n", (double)g_simPix / N);
-                }
-            }
-            // SQUACHSIM_SOLOSCALE / SQUACHSIM_SOLOFEET: another size and floor,
-            // e.g. the main screen's, for a costume lab drawn over him.
-            const float sc = getenv("SQUACHSIM_SOLOSCALE") ? (float)atof(getenv("SQUACHSIM_SOLOSCALE")) : 2.2f;
-            const int   fy = getenv("SQUACHSIM_SOLOFEET") ? atoi(getenv("SQUACHSIM_SOLOFEET")) : H - 14;
-            Squachy::drawWaving(frame, W / 2, fy, t, sc, nullptr, false, 0,
-                                /*waving*/ pi == 1, 34, false, false, false, kP[pi]);
-        }
         else return false;
         return true;
     };
 
     // Per-screen init, where the screen has one.
-    if      (screen == "clear" || screen == "zonecard" || screen == "holidaycard") {
-        uiClearInit(frame);
+    if      (screen == "clear" || screen == "zonecard") {
+        uiHomeInit(frame);
         // SQUACHSIM_ZONE=<index into Clock's table> shows the zone card on
         // that zone, for rendering one of them.
         if (const char* z = getenv("SQUACHSIM_ZONE")) Settings::setTimeZone((uint8_t)atoi(z));
@@ -1052,15 +777,6 @@ int main(int argc, char** argv) {
         if (const char* pg = getenv("SQUACHSIM_PAGE")) uiSettingsOpenPage((SettingsPage)atoi(pg));
     }
     else if (screen == "detfilter")  uiDetFilterInit(frame);
-    else if (screen == "diary")      uiDiaryInit(frame);
-    else if (screen == "desk")       {
-        uiDeskInit(frame);
-        if (getenv("SQUACH_TIMER")) uiDeskTapTimer(now);
-        // SQUACHSIM_EPOCH=<unix seconds> sets the clock, for rendering a
-        // particular time (a two-digit hour, a PM).
-        if (const char* ep = getenv("SQUACHSIM_EPOCH")) Clock::setEpoch((uint32_t)strtoul(ep, nullptr, 10));
-        if (getenv("SQUACH_ALERT") && engine.logAt(0)) uiDeskAlert(*engine.logAt(0), now);
-    }
     else if (screen == "rawscan")    { engine.startRawBleScan(); uiRawScanInit(frame, true); }
     else if (screen == "watchalert") {
         // Watching the seeded AirTag, with a signal that has been climbing for
@@ -1090,8 +806,6 @@ int main(int argc, char** argv) {
         uiInviteDemo(PAGES[p], 4821, p == 1 || p == 4 || p == 6 ? "BIGFOOT" : "YETI", p == 0 || p == 3 || p == 5 || p == 7);
     }
     else if (screen == "wifipass")   uiWifiPassInit(frame, "SquachNet");
-    else if (screen == "petunlock")  uiPetUnlockInit(frame);
-    else if (screen == "unlock")     uiOutfitUnlockInit(frame, (uint8_t)(outfitIdx < 0 ? 2 : outfitIdx));
     else if (screen == "sysprops") {
         // The real path: a version arrives, then the release's own lines if
         // it came from the site. --from makes it a squad member's hello,
@@ -1135,48 +849,6 @@ int main(int argc, char** argv) {
         uiSensingInit(frame);
     }
     else if (screen == "wifiadd")    uiWifiAddInit(frame);
-    else if (screen == "dex") {
-        // Eleven of the seventeen caught, through the engine's own door, with
-        // a record for each so the cards have something to say. --pose N
-        // opens straight on entry N (1-based); --pose 0 shows the index.
-        Dex::begin();
-        static const DetectionType got[] = {
-            DetectionType::FLOCK, DetectionType::AXON, DetectionType::META, DetectionType::AIRTAG,
-            DetectionType::DRONE, DetectionType::ALPR, DetectionType::CAMERA, DetectionType::SAMSUNG_TAG,
-            DetectionType::TILE, DetectionType::RING, DetectionType::IBEACON };
-        uint16_t serial = 900;
-        for (DetectionType ty : got) {
-            const int n = ty == DetectionType::AIRTAG ? 38 : ty == DetectionType::AXON ? 2 : 5;
-            for (int k = 0; k < n; k++) {
-                Detection d{};
-                d.mac[0] = 0x02; d.mac[4] = (uint8_t)k; d.mac[5] = (uint8_t)serial++;
-                d.type = ty;
-                d.conf = confidenceFor(ty);
-                d.rssi = (int8_t)(-70 + (k % 30));
-                d.firstSeen = d.lastSeen = now;
-                d.hits = 1;
-                d.active = true;
-                engine.postBle(d);
-                Dex::note(ty, d.rssi);
-            }
-        }
-        uiDexInit(frame);
-        if (poseIdx > 0) uiDexOpenCard((uint8_t)(poseIdx - 1));
-    }
-    else if (screen == "bingo") {
-        // A card part-way through, so the marked, the lined and the
-        // still-missing all show at once.
-        Bingo::begin(engine);
-        for (int k = 0; k < 6; k++) Bingo::note(Bingo::typeAt((uint8_t)k));
-        Bingo::tick(1000);
-        uiBingoInit(frame);
-        // --pose 1: the panel NEW asks first. Tapped through the real hit
-        // test, at the middle of the middle button.
-        if (poseIdx == 1) {
-            const Theme::ButtonBarGeom bar = Theme::computeButtonBar(frame.width(), frame.height());
-            uiBingoHitTest(frame, bar.x[1] + bar.w[1] / 2, bar.y + bar.h / 2, frame.width(), frame.height());
-        }
-    }
     else if (screen == "meshmenu")   uiMeshMenuInit(frame);
     else if (screen == "roster" || screen == "squad") {
         // Three members, through the real paths: an advert each so Mesh knows
@@ -1381,58 +1053,19 @@ int main(int argc, char** argv) {
         else                             uiSettingsScroll(1);
     }
 
-    // SQUACHSIM_XYZZY=1 keeps the magic word up on the TERMINAL background and
-    // passes each tap on to Squachy, the way main.cpp does on a board -- so
-    // three --tap flags can play the whole YZZERD unlock.
-    const bool xyzzy = getenv("SQUACHSIM_XYZZY") != nullptr;
-    // A tap that lands on Squachy is his, as main.cpp has it: noted where it
-    // landed, then a pet (or, on his shades with the aura lit, a reading).
-    // Anything else is the background's.
+    // A tap on the main screen's menu, through its own press-and-release.
     auto tapAt = [&](int x, int y, uint32_t when) {
-        // The pet first, as on the board: a still tap is a grab and a let-go.
-        if (Pet::clippyHit(x, y)) { Pet::clippyGrab(x, y, when); Pet::clippyRelease(when); }
-        else if (uiClearEncounterTap(x, y, when)) {}   // the Lost Signal, the Elder's photo
-        else if (Squachy::hitTest(x, y)) { Squachy::noteTapAt(x, y); Squachy::trigger(Squachy::Event::PETTED); }
-        else {
-            Theme::backgroundTap(x, y, when);
-            if (Theme::consumeOwlReek()) Squachy::unlockShambler();
-            if (Theme::consumeRedGlyph()) Squachy::unlockTh3();
-            if (Theme::consumeIglooKnock()) Squachy::unlockMeaty("Who's there? Oh. It's you. I'm comin' out.");
-        }
-        Theme::setOwlAsks(!Squachy::shamblerUnlocked());
-        Theme::setRedGlyph(!Squachy::th3Unlocked());
+        (void)when;
+        if (screen == "clear") { uiHomeTouch(x, y, true); uiHomeTouch(x, y, false); }
     };
-    Theme::setOwlAsks(!Squachy::shamblerUnlocked());
-    Theme::setRedGlyph(!Squachy::th3Unlocked());
-    auto xyzzyStep = [&]() {
-        if (!xyzzy) return;
-        Theme::summonXyzzy();
-        if (const uint8_t said = Theme::consumeXyzzy()) Squachy::magicWord(said);
-    };
-    // SQUACHSIM_GRAB=x:y -- a finger holding him up there, from frame 20.
-    int grabX = -1, grabY = -1;
-    if (const char* g = getenv("SQUACHSIM_GRAB")) sscanf(g, "%d:%d", &grabX, &grabY);
-    bool grabbed = false;
-    auto grabStep = [&]() {
-        if (grabX < 0) return;
-        if (!grabbed) { grabbed = true; Squachy::trigger(Squachy::Event::HELD); }
-        Squachy::grabTo(grabX, grabY);
-    };
-    // SQUACHSIM_WANDERAT=n starts the wander at warm-up frame n instead of
-    // at the capture, so a clip can open partway through it.
-    const int wanderAt = getenv("SQUACHSIM_WANDERAT") ? atoi(getenv("SQUACHSIM_WANDERAT")) : -1;
-    const int8_t wanderDir = getenv("SQUACHSIM_WANDER") && atoi(getenv("SQUACHSIM_WANDER")) < 0 ? -1 : 1;
     for (int i = 0; i < frames; i++) {
         const uint32_t tNow = now + (uint32_t)i * STEP_MS;
-        if (i == wanderAt) { SimClock::nowMs = tNow; Squachy::wanderNow(wanderDir); }
-        if (i > 20) grabStep();
         if (!tick(tNow)) { usage(); return 2; }
         // After the frame, so the tap lands on something just drawn:
         // backgroundTap() hit-tests published positions and ignores anything
         // that has not been refreshed in the last few frames.
         for (int k = 0; k < tapN; k++)
             if (taps[k].f == i) tapAt(taps[k].x, taps[k].y, tNow);
-        xyzzyStep();
     }
 
     // Capture runs on from where the warm-up left off, so a sequence is
@@ -1445,101 +1078,13 @@ int main(int argc, char** argv) {
         if (!rawOut) { fprintf(stderr, "failed to open %s\n", rawPath.c_str()); return 1; }
     }
 
-    // SQUACHSIM_THROW=who:x0:y0:x1:y1 -- a throw at the start of the
-    // capture. who is s (Squachy: held past the hold time, then flung) or c
-    // (C1iPPY: grabbed, then flung; x0 -1 starts on him, x1,y1 relative). The finger goes from x0,y0 to x1,y1 over
-    // four frames and lets go on the fifth.
-    char thWho = 0;
-    int thX0 = 0, thY0 = 0, thX1 = 0, thY1 = 0;
-    if (const char* g = getenv("SQUACHSIM_THROW"))
-        if (sscanf(g, "%c:%d:%d:%d:%d", &thWho, &thX0, &thY0, &thX1, &thY1) != 5) thWho = 0;
-    auto throwStep = [&](int s, uint32_t t) {
-        if (!thWho) return;
-        const int hold = thWho == 's' ? 20 : 0;     // Squachy wants a hold first
-        if (s > hold + 5) return;
-        SimClock::nowMs = t;
-        if (s <= hold) {
-            if (thWho == 's') { if (s == 0) Squachy::trigger(Squachy::Event::HELD); Squachy::grabTo(thX0, thY0); }
-            else if (s == 0) {
-                // A negative x0 means "wherever he is", and x1,y1 is then how
-                // far the finger goes from there.
-                int px, py;
-                if (thX0 < 0 && Pet::clippyCenter(px, py)) { thX1 += px; thY1 += py; thX0 = px; thY0 = py; }
-                Pet::clippyGrab(thX0, thY0, t);
-            }
-            return;
-        }
-        const int k = s - hold;
-        if (k <= 4) {
-            const int x = thX0 + (thX1 - thX0) * k / 4, y = thY0 + (thY1 - thY0) * k / 4;
-            if (thWho == 's') Squachy::grabTo(x, y); else Pet::clippyDrag(x, y, t);
-        } else {
-            if (thWho == 's') Squachy::release(); else Pet::clippyRelease(t);
-        }
-    };
     for (int s = 0; s < sequence; s++) {
         const uint32_t sNow = now + (uint32_t)(frames + s) * STEP_MS;
-        grabStep();
-        throwStep(s, sNow);
-        // SQUACHSIM_WANDER=1 or -1: his edge-to-edge wander, starting with the capture.
-        if (s == 0 && wanderAt < 0 && getenv("SQUACHSIM_WANDER")) { SimClock::nowMs = sNow; Squachy::wanderNow((int8_t)atoi(getenv("SQUACHSIM_WANDER"))); }
-        if (gps) gpsFeed(sNow);
-        // SQUACHSIM_SAYAT="F:line|F:line": he says each line at capture frame
-        // F. "@UP" reaches up (the high five's arm), "@LAUGH" cracks up,
-        // "@ENC n" starts random encounter n, "@MISS" drops the die for
-        // nothing, "@POSE n ms" holds a VisitPose.
-        if (const char* sa = getenv("SQUACHSIM_SAYAT")) {
-            const char* p = sa;
-            while (*p) {
-                const int f = atoi(p);
-                const char* c = strchr(p, ':'); if (!c) break;
-                const char* e = strchr(c + 1, '|');
-                std::string line(c + 1, e ? (size_t)(e - c - 1) : strlen(c + 1));
-                if (f == s) {
-                    SimClock::nowMs = sNow;
-                    if (line == "@UP") Squachy::visitReach(sNow, 1400, Squachy::Reach::UP);
-                    else if (line == "@LAUGH") Squachy::visitLaugh(sNow);
-                    // "@ENC n": random encounter n starts at this frame, so a
-                    // clip can show the screen before it.
-                    // "@MISS n" is a miss showing n (a 1 bounces off his
-                    // head), "@ENC n SHINY" a natural 20, "@FREE" earns the
-                    // free roll and "@ROLL" throws it.
-                    else if (line.rfind("@MISS", 0) == 0) Encounters::forceMiss((uint8_t)atoi(line.c_str() + 5));
-                    else if (line.rfind("@ENC", 0) == 0) Encounters::force((Encounters::Kind)atoi(line.c_str() + 4), line.find("SHINY") != std::string::npos);
-                    else if (line == "@FREE") Encounters::setFree(true);
-                    else if (line == "@ROLL") uiClearFreeRoll();
-                    else if (line == "@PLAY") uiClearDiePlayNow();   // the waiting die goes over to be booted
-                    // "@POSE n ms": he holds VisitPose n for ms milliseconds.
-                    else if (line.rfind("@POSE", 0) == 0) {
-                        int pn = 0, pms = 1000;
-                        sscanf(line.c_str() + 5, "%d %d", &pn, &pms);
-                        Squachy::visitPose(sNow, (uint32_t)pms, (Squachy::VisitPose)pn);
-                    }
-                    else {
-                        // He keeps the pointer for as long as the bubble is up.
-                        static std::string kept[16]; static int keptN = 0;
-                        kept[keptN % 16] = line;
-                        Squachy::announce(kept[keptN++ % 16].c_str());
-                    }
-                }
-                if (!e) break;
-                p = e + 1;
-            }
-        }
         tick(sNow);
         // --tap frame numbers run straight on through the capture, so a tap
         // can land on a frame you can actually look at afterwards.
         for (int k = 0; k < tapN; k++)
             if (taps[k].f == frames + s) tapAt(taps[k].x, taps[k].y, sNow);
-        xyzzyStep();
-        // SQUACHSIM_PETLOG=1: the pet's drawn position every captured frame,
-        // and Squachy's, for checking that nothing teleports.
-        if (getenv("SQUACHSIM_PETLOG")) {
-            int px = -999, py = -999, cx = -999, hw = 0, tp = 0, bt = 0;
-            Pet::drawnAt(px, py);
-            Squachy::lastFootprint(cx, hw, tp, bt);
-            printf("petlog %d %d %d %d\n", s, px, py, cx);
-        }
         frame.pushSprite(0, 0);
         std::vector<uint8_t> rgb = toRgb888(tft.pixelsRGB565());
 

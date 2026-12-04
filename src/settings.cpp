@@ -48,7 +48,7 @@ static bool        s_seasonal = true;     // SEASONAL: AUTO (the December look) 
 static uint16_t    s_seasonAsk = 0;       // the year the HOLIDAY MODE card last asked
 // The alert card's window. A skin the S3 boards can afford in glass; the
 // ESP32 boards get System 7, which costs nothing to read back.
-static const uint8_t DEFAULT_ALERT_SKIN = 3;   // SYSTEM 7
+static const uint8_t DEFAULT_ALERT_SKIN = 11;  // TERMINAL
 static uint8_t     s_alertSkin = DEFAULT_ALERT_SKIN;
 static bool       s_alertAnimate = true;
 static bool        s_alertSunset = true;
@@ -777,18 +777,18 @@ void cycleAlertSkin(bool back) {
     }
     setAlertSkin(id);
 }
-bool alertAnimate() { return s_alertAnimate; }
+bool alertAnimate() { return false; }
 void toggleAlertAnimate() {
     s_alertAnimate = !s_alertAnimate;
     s_prefs.putUChar("amotion", s_alertAnimate ? 0 : 2);
 }
-bool alertSunset() { return s_alertSunset; }
+bool alertSunset() { return false; }
 void toggleAlertSunset() {
     s_alertSunset = !s_alertSunset;
     s_prefs.putBool("asunset", s_alertSunset);
 }
 
-bool seasonal() { return s_seasonal; }
+bool seasonal() { return false; }
 void setSeasonal(bool on) {
     s_seasonal = on;
     s_prefs.putBool("seasonal", s_seasonal);
@@ -870,9 +870,6 @@ bool        timeZoneChosen(){ return s_tzChosen; }
 void markTimeZoneChosen() {
     if (!s_tzChosen) { s_tzChosen = true; s_prefs.putBool("tzSet", true); }
 }
-#if defined(SQW_DEVTOOLS)
-void unmarkTimeZoneChosen() { s_tzChosen = false; s_prefs.putBool("tzSet", false); }
-#endif
 void setTimeZone(uint8_t i) {
     if (i >= Clock::zoneCount()) return;
     s_timeZone = i;

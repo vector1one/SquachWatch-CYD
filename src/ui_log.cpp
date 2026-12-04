@@ -8,7 +8,6 @@
 #include "blackbox.h"
 #include "detection.h"
 #include "log_index.h"
-#include "regulars.h"
 #include "ignore_list.h"
 #include <Arduino.h>
 #include <ctype.h>
@@ -374,7 +373,6 @@ void uiLogTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, int scroll
     // drawFastHLine separator plus per-field two-arg setTextColor()
     // calls, which already erase their own glyph cells against
     // Theme::BG), so this drops in with no further changes needed.
-    Theme::Palette saved = Theme::dimPaletteForOverlay(179);
         // The background starts at the TOP OF THE SCREEN, not at the body's own
     // top. Those first sixteen rows used to be the title bar's; nothing owns
     // them now except the two corner buttons, which draw their own opaque
@@ -385,21 +383,7 @@ void uiLogTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, int scroll
     // Only the BACKGROUND moves. Everything else on this screen still
     // begins where it did, so no content shifts.
     const int bgTop = 0;
-if (!Theme::stillBackdrop(t)) switch (Settings::background()) {
-        case Settings::Background::STARFIELD: Theme::drawStarfield(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::TOASTERS:   Theme::drawFlyingToasters(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::AQUARIUM:   Theme::drawAquarium(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::TERMINAL:   Theme::drawTerminalLog(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::FIREFLIES:  Theme::drawFireflies(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::FIRE:       Theme::drawFire(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::SNOWFALL:   Theme::drawSnowfall(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::SPECTRUM:   Theme::drawGibson(t, now, bgTop, bodyBottom, eng); break;
-        case Settings::Background::SYNTHWAVE: Theme::drawSynthwave(t, now, bgTop, bodyBottom); break;
-        // Fills rather than skips -- see the note in drawActiveBackground.
-        case Settings::Background::BLACK:      t.fillRect(0, bgTop, t.width(), bodyBottom - bgTop, Theme::BG); break;
-        default:                               Theme::drawDigitalRain(t, now, bgTop, bodyBottom, true); break;
-    }
-    Theme::restorePalette(saved);
+    t.fillRect(0, bgTop, t.width(), bodyBottom - bgTop, Theme::BG);
     // Title bar
     char title[32];
     snprintf(title, sizeof(title), ">> LOG  (%u) <<", (unsigned)uiLogRowCount(eng));
@@ -485,7 +469,7 @@ if (!Theme::stillBackdrop(t)) switch (Settings::background()) {
             t.print(rs);
             // The name, or the regulars' name for it, or the address's tail.
             char nm[40], pv[40];
-            const char* reg = Regulars::nameFor(d->mac);
+            const char* reg = nullptr;
             if (reg)             snprintf(nm, sizeof nm, "%s", reg);
             else if (d->name[0]) snprintf(nm, sizeof nm, "%s", Privacy::name(d->name, pv, sizeof pv));
             else { char mac[24]; Privacy::mac(mac, sizeof mac, d->mac); const size_t ml = strlen(mac);
@@ -596,7 +580,7 @@ if (!Theme::stillBackdrop(t)) switch (Settings::background()) {
         // keep the columns visibly separate at a glance.
         // A regular's neighbour-name comes first, in pink, then whatever the
         // device calls itself. "Gary" on its own when it calls itself nothing.
-        const char* reg = Regulars::nameFor(d->mac);
+        const char* reg = nullptr;
         if (d->name[0] || reg) {
             const int nameX   = labelEnd + 8;
             const int nameMax = (w - tw - 14) - 6 - nameX;

@@ -13,9 +13,7 @@
 #include "ignore_list.h"
 #include "trail.h"
 #include "places.h"
-#include "regulars.h"
 #include "clock.h"
-#include "squachy.h"
 #include "settings.h"
 #include "alert_skin.h"
 #include <Arduino.h>
@@ -270,7 +268,6 @@ static Verdict verdictOf(const Detection& d) {
     if (s_preview) return Verdict::FOLLOWING;
     if (s_spam) return Verdict::SPAM;
     if (Trail::following(d)) return Verdict::FOLLOWING;
-    if (Regulars::nameFor(d.mac)) return Verdict::MET;
     return Verdict::NEW;
 }
 static const char* verdictWord(Verdict v) {
@@ -395,7 +392,6 @@ static void drawHeader(TFT_eSPI& t, const Lay& L, Verdict v, uint16_t typeCol) {
         snprintf(own, sizeof own, "WITH OWNER"); ownCol = (uint16_t)0x4208;
     }
     if (v == Verdict::SPAM) snprintf(met, sizeof met, "%u FAKES", (unsigned)s_spamFakes);
-    else if (const char* nm = Regulars::nameFor(s_last.mac)) snprintf(met, sizeof met, "%s, %u DAYS", nm, (unsigned)Regulars::daysFor(s_last.mac));
     else if (s_night) snprintf(met, sizeof met, "AT NIGHT");
     else if (s_lastFree) snprintf(met, sizeof met, "LAST FREE ALERT");
     else snprintf(met, sizeof met, "MET NEVER");
@@ -658,7 +654,6 @@ static void ownerAndMet(Verdict v, char* own, size_t on, bool& away, char* met, 
         else snprintf(own, on, "AWAY");
     } else if (s_last.owner == OWNER_WITH) snprintf(own, on, "WITH OWNER");
     if (v == Verdict::SPAM) snprintf(met, mn, "%u FAKES", (unsigned)s_spamFakes);
-    else if (const char* nm = Regulars::nameFor(s_last.mac)) snprintf(met, mn, "%s, %u DAYS", nm, (unsigned)Regulars::daysFor(s_last.mac));
     else if (s_night) snprintf(met, mn, "AT NIGHT");
     else if (s_lastFree) snprintf(met, mn, "LAST FREE ALERT");
     else snprintf(met, mn, "MET NEVER");

@@ -6,7 +6,6 @@
 #include <string.h>
 #endif
 #if SQW_PUSH_QSPI
-#include "st77922_qspi.h"
 #elif defined(NM_CYD_C5) || SQW_PUSH_DMA_ONLY
 // The driver's device handle: a global in the processor port the library
 // compiles in, outside any namespace.

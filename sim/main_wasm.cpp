@@ -53,11 +53,11 @@ EM_JS(void, squachsim_nvs_write, (const char* key, const char* val), {
 #include "sim_detections.h"
 #include "sim_remote_id.h"
 #include "meshsim.h"
-#include "squachy.h"
 #include "frame_push.h"
 #include "blackbox.h"
 #include "clock.h"
 #include "settings.h"
+#include "theme.h"
 
 // Defined by the firmware's main.cpp, which this target compiles. Declared
 // here, outside the extern "C" block below, so they link as the C++ symbols
@@ -139,7 +139,7 @@ EMSCRIPTEN_KEEPALIVE void sw_step(int n) {
 // One loop() iteration that moves the clock on by the REAL time since the
 // last one, for a host that cannot keep up with the device's 33 fps (a
 // slow phone manages about 22): the board's animations already scale to
-// elapsed time, so this keeps Squachy at the board's speed, just with fewer
+// elapsed time, so this keeps the UI at the board's speed, just with fewer
 // frames. Capped so a backgrounded page does not come back a minute ahead.
 EMSCRIPTEN_KEEPALIVE void sw_step_ms(int ms) {
     if (ms < 1) ms = 1;
@@ -239,7 +239,7 @@ EMSCRIPTEN_KEEPALIVE void sw_panel(int w, int h) {
 }
 
 // The firmware's own rotate path (the console ROTATE command), so the
-// frame buffer, the saved rotation and Squachy's reaction all happen as
+// frame buffer, and the saved rotation update as
 // they do for a tap on the icon.
 EMSCRIPTEN_KEEPALIVE void sw_rotate() { g_consoleRotate = true; }
 
@@ -271,17 +271,16 @@ EMSCRIPTEN_KEEPALIVE void sw_resize(int w, int h) {
     FramePush::invalidate();
 }
 
-// A line from the host, said once in his bubble: the phone app's status and
-// setup lines ("Let me use Bluetooth?"). Copied, because say() keeps the
-// pointer for as long as the bubble is up and JS strings do not outlive the
-// call.
+// A line from the host, shown once as a toast: the phone app's status and
+// setup lines. Copied, because the toast keeps the pointer for as long as it
+// is up and JS strings do not outlive the call.
 EMSCRIPTEN_KEEPALIVE void sw_say(const char* text) {
     static char line[96];
     if (!text) return;
     size_t i = 0;
     for (; i < sizeof line - 1 && text[i]; i++) line[i] = text[i];
     line[i] = 0;
-    Squachy::announce(line);
+    Theme::showToast(line, nullptr, Theme::GREEN, 2500);
 }
 
 EMSCRIPTEN_KEEPALIVE int sw_state()    { return (int)state; }

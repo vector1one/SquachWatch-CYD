@@ -5,9 +5,10 @@ All implementation tracks MUST conform to the interfaces, color palette, file
 layout, and signature tables defined here.
 
 > **Read this as history.** This is the v1.0 contract, kept as the record of
-> how the firmware started. The code has moved a long way since (more boards,
-> more detection types, more screens, and Squachy where the ghost was), so
-> where this file and the code disagree, the code is right.
+> how the firmware started. The code has moved a long way since (more
+> detection types and screens), and the UI is now a plain terminal style
+> with no mascot, animation or decorative backgrounds: see section 11. Where
+> this file and the code disagree, the code is right.
 
 ## 1. Hardware Target
 
@@ -477,27 +478,23 @@ Bottom-of-screen soft buttons, drawn in `CLEAR` and `LOG` states:
 Buttons are styled in SquachWare chrome: cyan label, purple 1 px border,
 filled with `BG`; on press, swap to `PURPLE` background with white text.
 
-## 11. Aesthetic Rules (SquachWare)
+## 11. UI Rules (current)
 
-These are non-negotiable visual rules — any UI code that violates them gets
-sent back.
+These replace the original SquachWare aesthetic.
 
-- **Background** is `Theme::BG` (`#0a000f`), NOT pure black. Pure black
-  appears only inside the deepest ALERT overlay regions.
-- **Titlebars** use the purple→cyan→pink gradient (simulated with
-  `titlebarColor(x, w)`).
-- **Status pills** are cyan text on `Theme::TASKBAR` background with a 1 px
-  purple top border.
-- **Threat colors**: `GREEN` for clear, `VAPOR_YELLOW` for info / skimmer,
-  `AMBER` for warn, `PINK` for high (FLOCK, AXON, META), `RED` for critical.
-- **Log rows** are colored by `Theme::colorFor(type)`.
-- **Logos / wordmarks**:
-  - Splash title text: `SQUACHWATCH v1.0` (caps, all one word, no hyphen
-    on splash). Subtitle: `SQUACH WATCH` in vapor-purple. The ALERT
-    screen's glitchy bottom wordmark reads `SQUACHWATCH`.
-  - Always write "Sasquach" — never "Sasquatch".
-  - Sasquach silhouette in the splash, standing near the horizon, drawn
-    in purple outline, ~40 px tall. Pure decorative, no text on it.
+- **Background** is pure black (`Theme::BG` = `0x0000`). No animated or
+  decorative backgrounds, no mascot, no glitch or transition effects.
+- **One accent colour**: green (`0x07E0`). Dark green (`0x0320`) for
+  secondary chrome. White for body text. Amber and red are kept for
+  warnings and critical alerts only.
+- **Chrome is flat**: 1 px green outlines, no bevels or gradients. Buttons
+  are bracketed labels (`[ BACK ]`); pressed or selected buttons are filled
+  green.
+- **Text** uses the built-in TFT_eSPI fonts only.
+- **Menus are lists**: one row per item, value right-aligned, a `>` where
+  the row opens a page.
+- **Alert cards** use the TERMINAL skin: a character grid with no motion.
+- **Boot screen** is static text: name, version, `STARTING...`.
 
 ## 12. Boot Order
 

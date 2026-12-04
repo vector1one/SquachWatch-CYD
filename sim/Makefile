@@ -59,18 +59,14 @@ CXXFLAGS := -std=c++17 -O1 -g -Wall -Wno-unused-parameter $(EXTRA_CXXFLAGS) \
             -I$(SIM_DIR) -I$(INC) -DSQUACH_MESH=1 -DCYD_GPS=1
 
 UI_SRCS  := $(SRC)/theme.cpp \
+            $(SRC)/ui_home.cpp \
+            $(SRC)/board_name.cpp \
             $(SRC)/gnss.cpp \
-            $(SRC)/squachy.cpp \
             $(SRC)/squachmesh.cpp \
             $(SRC)/mesh.cpp \
-            $(SRC)/goblin.cpp \
-            $(SRC)/december.cpp \
-            $(SRC)/encounters.cpp \
             $(SRC)/meshmsg.cpp \
-            $(SRC)/emote_script.cpp \
             $(SRC)/meshwords.cpp \
             $(SRC)/meshtalk.cpp \
-            $(SRC)/meshtutor.cpp \
             $(SIM_DIR)/meshcrypto_sim.cpp \
             $(SIM_DIR)/meshsim.cpp \
             $(SRC)/ui_phone.cpp \
@@ -89,23 +85,13 @@ UI_SRCS  := $(SRC)/theme.cpp \
             $(SRC)/clock.cpp \
             $(SRC)/blackbox.cpp \
             $(SRC)/log_index.cpp \
-            $(SRC)/bingo.cpp \
-            $(SRC)/ui_bingo.cpp \
-            $(SRC)/dex.cpp \
-            $(SRC)/regulars.cpp \
             $(SRC)/places.cpp \
-            $(SRC)/notices.cpp \
-            $(SRC)/ui_dex.cpp \
-            $(SRC)/ui_cryptid_guide.cpp \
             $(SRC)/detection_info.cpp \
             $(SRC)/info_card.cpp \
             $(SRC)/device_info.cpp \
-            $(SRC)/idle_events.cpp \
-            $(SRC)/ui_clear.cpp \
             $(SRC)/ui_power.cpp \
             $(SRC)/ui_light.cpp \
             $(SRC)/status_light.cpp \
-            $(SRC)/pet.cpp \
             $(SRC)/ui_log.cpp \
             $(SRC)/ui_alert.cpp \
             $(SRC)/alert_skin.cpp \
@@ -114,12 +100,8 @@ UI_SRCS  := $(SRC)/theme.cpp \
             $(SRC)/ui_boot.cpp \
             $(SRC)/ui_colorcheck.cpp \
             $(SRC)/ui_diagnostics.cpp \
-            $(SRC)/ui_desk.cpp \
             $(SRC)/ui_zone.cpp \
-            $(SRC)/ui_diary.cpp \
             $(SRC)/ui_hunt.cpp \
-            $(SRC)/ui_outfit.cpp \
-            $(SRC)/ui_outfit_unlock.cpp \
             $(SRC)/ignore_list.cpp \
             $(SRC)/ui_ignorelist.cpp \
             $(SRC)/ui_detfilter.cpp \
@@ -155,10 +137,7 @@ SIM_FLAGS :=
 # with SENSE_CYD_APP on these objects alone (build/sense/): the flag also adds a
 # Settings row, and the rest of the emulator must keep drawing the shipping
 # builds' Settings.
-# SENSE_RICH_SIM: the render tool also draws SCOPE, SNEAK and VITALS (the
-# SENSE_RICH boards' screens) at any size; SQUACHSIM_PAGE=1..3 picks one. The
-# web build is left without it: it plays the boards that do not have them.
-SENSE_SRCS := $(SRC)/sense_cyd/ui_sensing_cyd.cpp $(SRC)/sense_cyd/sense_store.cpp $(SRC)/sense_cyd/sense_vitals.cpp $(SIM_DIR)/sense_cyd_sim.cpp
+SENSE_SRCS := $(SRC)/sense_cyd/ui_sensing_cyd.cpp $(SRC)/sense_cyd/sense_store.cpp $(SIM_DIR)/sense_cyd_sim.cpp
 
 # The interactive target additionally compiles the firmware's real
 # main.cpp -- its actual setup()/loop(), state machine, gesture handling
@@ -293,7 +272,7 @@ $(OBJ_DIR)/live/%.o: %.cpp Makefile
 
 $(OBJ_DIR)/sense/%.o: %.cpp Makefile
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(SIM_FLAGS) -DSENSE_CYD_APP=1 -DSENSE_RICH_SIM=1 -MMD -MP -c -o $@ $<
+	$(CXX) $(CXXFLAGS) $(SIM_FLAGS) -DSENSE_CYD_APP=1 -MMD -MP -c -o $@ $<
 
 $(BIN): $(UI_OBJS) $(SIM_OBJS) $(SENSE_OBJS)
 	$(CXX) $(CXXFLAGS) -o $@ $^ -lm

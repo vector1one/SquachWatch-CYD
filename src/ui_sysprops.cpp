@@ -15,7 +15,7 @@ namespace {
 // for: the title bar's navy. Fixed like the silver in theme.h, and for the
 // same reason -- the point of a system window is that it was borrowed from
 // somewhere else.
-const uint16_t NAVY = 0x0010;
+const uint16_t NAVY = 0x0320;   // the title strip and highlights: dark green
 
 // Everything in the window is set in font 2, the sixteen-row face the speech
 // bubbles use, not the eight-row one. The first version used the small one
@@ -88,28 +88,18 @@ int checkboxY(const Geom& g) { return g.py + g.ph - LINE - 3; }
 
 // A raised Win95 surface: the window itself and the tabs are both this.
 void raised(TFT_eSPI& t, int x, int y, int w, int h) {
-    t.fillRect(x + 2, y + 2, w - 4, h - 4, Theme::W95_FACE);
-    t.drawFastHLine(x, y, w, Theme::W95_HILITE);
-    t.drawFastVLine(x, y, h, Theme::W95_HILITE);
-    t.drawFastHLine(x, y + h - 1, w, Theme::W95_DKSHADOW);
-    t.drawFastVLine(x + w - 1, y, h, Theme::W95_DKSHADOW);
-    t.drawFastHLine(x + 1, y + 1, w - 2, Theme::W95_LIGHT);
-    t.drawFastVLine(x + 1, y + 1, h - 2, Theme::W95_LIGHT);
-    t.drawFastHLine(x + 1, y + h - 2, w - 2, Theme::W95_SHADOW);
-    t.drawFastVLine(x + w - 2, y + 1, h - 2, Theme::W95_SHADOW);
+    t.fillRect(x, y, w, h, Theme::BG);
+    t.drawRect(x, y, w, h, Theme::GREEN);
 }
 
 // ...and a sunken one: the panel the tabs open onto.
 void sunken(TFT_eSPI& t, int x, int y, int w, int h) {
-    t.fillRect(x + 2, y + 2, w - 4, h - 4, Theme::W95_FACE);
-    t.drawFastHLine(x, y, w, Theme::W95_SHADOW);
-    t.drawFastVLine(x, y, h, Theme::W95_SHADOW);
-    t.drawFastHLine(x, y + h - 1, w, Theme::W95_HILITE);
-    t.drawFastVLine(x + w - 1, y, h, Theme::W95_HILITE);
+    t.fillRect(x, y, w, h, Theme::BG);
+    t.drawRect(x, y, w, h, Theme::PURPLE);
 }
 
-void text(TFT_eSPI& t, int x, int y, const char* s, uint16_t c = Theme::W95_DKSHADOW) {
-    t.setTextColor(c, Theme::W95_FACE);
+void text(TFT_eSPI& t, int x, int y, const char* s, uint16_t c = Theme::WHITE) {
+    t.setTextColor(c, Theme::BG);
     t.setCursor(x, y);
     t.print(s);
 }
@@ -122,7 +112,7 @@ void text(TFT_eSPI& t, int x, int y, const char* s, uint16_t c = Theme::W95_DKSH
 // classic blocky face doubled were both rendered against this one side by
 // side. The real one was heavier but clipped values in portrait, the blocky
 // one did not fit in portrait at all, and this one fits both rotations.
-void bold(TFT_eSPI& t, int x, int y, const char* s, uint16_t c = Theme::W95_DKSHADOW) {
+void bold(TFT_eSPI& t, int x, int y, const char* s, uint16_t c = Theme::WHITE) {
     t.setTextColor(c);
     t.setCursor(x, y);     t.print(s);
     t.setCursor(x + 1, y); t.print(s);
@@ -157,7 +147,7 @@ void fit(TFT_eSPI& t, const char* src, int maxW, char* out, size_t cap) {
 int labelCol(TFT_eSPI& t) { return boldWidth(t, "Heard from") + 10; }
 
 void row(TFT_eSPI& t, const Geom& g, int y, const char* name, const char* value,
-         uint16_t valueCol = Theme::W95_DKSHADOW, bool redLabel = false) {
+         uint16_t valueCol = Theme::WHITE, bool redLabel = false) {
     const int col = labelCol(t);
     if (redLabel) bold(t, g.px + 8, y, name, LABEL_RED);
     else          text(t, g.px + 8, y, name);
@@ -169,7 +159,7 @@ void row(TFT_eSPI& t, const Geom& g, int y, const char* name, const char* value,
 // Wrapped lines from `y` down, stopping short of `limit`. Returns where the
 // next line would go.
 int para(TFT_eSPI& t, int x, int y, int maxW, int limit, const char* s,
-         uint16_t c = Theme::W95_DKSHADOW) {
+         uint16_t c = Theme::WHITE) {
     char lines[6][48];
     const uint8_t n = Theme::wrapText(t, s, maxW, lines, 6);
     for (uint8_t i = 0; i < n && y + 16 <= limit; i++, y += LINE) text(t, x, y, lines[i], c);
@@ -178,16 +168,16 @@ int para(TFT_eSPI& t, int x, int y, int maxW, int limit, const char* s,
 
 void checkbox(TFT_eSPI& t, int x, int y, bool on, const char* label) {
     const int by = y + 3;
-    t.fillRect(x, by, 11, 11, Theme::W95_HILITE);
+    t.fillRect(x, by, 11, 11, Theme::BG);
     t.drawFastHLine(x, by, 11, Theme::W95_SHADOW);
     t.drawFastVLine(x, by, 11, Theme::W95_SHADOW);
-    t.drawFastHLine(x + 1, by + 1, 9, Theme::W95_DKSHADOW);
-    t.drawFastVLine(x + 1, by + 1, 9, Theme::W95_DKSHADOW);
+    t.drawFastHLine(x + 1, by + 1, 9, Theme::WHITE);
+    t.drawFastVLine(x + 1, by + 1, 9, Theme::WHITE);
     if (on) {
         // A tick, drawn rather than typed: the board's fonts have no check.
         for (int d = 0; d < 2; d++) {
-            t.drawLine(x + 3, by + 5 + d, x + 5, by + 7 + d, Theme::W95_DKSHADOW);
-            t.drawLine(x + 5, by + 7 + d, x + 9, by + 3 + d, Theme::W95_DKSHADOW);
+            t.drawLine(x + 3, by + 5 + d, x + 5, by + 7 + d, Theme::WHITE);
+            t.drawLine(x + 5, by + 7 + d, x + 9, by + 3 + d, Theme::WHITE);
         }
     }
     text(t, x + 17, y, label);
@@ -208,19 +198,19 @@ void drawUpdateTab(TFT_eSPI& t, const Geom& g) {
     // As the build stamped it: a release is "v1.10.1", a bench build carries
     // the commit and "-dirty" after it, and both are the truth about what is
     // running. Cut to what the panel holds rather than dressed up.
-    row(t, g, y, "Running", OtaCore::runningVersion(), Theme::W95_DKSHADOW, true);
+    row(t, g, y, "Running", OtaCore::runningVersion(), Theme::WHITE, true);
     y += LINE;
 
     const char* name = OtaCore::releaseName();
     if (name[0]) snprintf(buf, sizeof buf, "v%s  %s", OtaCore::availableVersion(), name);
     else         snprintf(buf, sizeof buf, "v%s", OtaCore::availableVersion());
-    row(t, g, y, "Available", buf, NAVY, true);
+    row(t, g, y, "Available", buf, Theme::GREEN, true);
     y += LINE;
 
     const char* from = OtaCore::availableFrom();
     if (from[0]) snprintf(buf, sizeof buf, "%s's board", from);
     else         snprintf(buf, sizeof buf, "squachwatch.com");
-    row(t, g, y, "Heard from", buf, Theme::W95_DKSHADOW, true);
+    row(t, g, y, "Heard from", buf, Theme::WHITE, true);
     y += LINE + 5;
 
     if (Theme::compact()) return;     // no room: the switch is on the SYSTEM page too
@@ -241,7 +231,7 @@ void drawNotesTab(TFT_eSPI& t, const Geom& g) {
     else         snprintf(buf, sizeof buf, "v%s", OtaCore::availableVersion());
     char head[48];
     fit(t, buf, g.pw - 16, head, sizeof head);
-    text(t, g.px + 8, y, head, NAVY);
+    text(t, g.px + 8, y, head, Theme::GREEN);
     y += LINE + 4;
 
     const uint8_t n = OtaCore::newsCount();
@@ -309,9 +299,7 @@ void uiSysPropsTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool 
 
     // The room carries on behind it, dimmed: the window is in front of the
     // board, not instead of it.
-    Theme::Palette saved = Theme::dimPaletteForOverlay(150);
     Theme::drawActiveBackground(t, now, 0, h, eng, advance);
-    Theme::restorePalette(saved);
     Theme::dimRegion(t, 0, 0, w, h, 130);
 
     const Geom g = geom(t);
@@ -328,10 +316,10 @@ void uiSysPropsTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool 
     const int cx = g.x + g.w - 6 - 16;
     Theme::bubbleFontOff(t);                        // the box holds no word
     Theme::drawWin95Button(t, cx, g.y + 5, 16, TITLE_H - 4, "", false);
-    t.drawLine(cx + 5, g.y + 8, cx + 10, g.y + 13, Theme::W95_DKSHADOW);
-    t.drawLine(cx + 10, g.y + 8, cx + 5, g.y + 13, Theme::W95_DKSHADOW);
-    t.drawLine(cx + 6, g.y + 8, cx + 11, g.y + 13, Theme::W95_DKSHADOW);
-    t.drawLine(cx + 11, g.y + 8, cx + 6, g.y + 13, Theme::W95_DKSHADOW);
+    t.drawLine(cx + 5, g.y + 8, cx + 10, g.y + 13, Theme::WHITE);
+    t.drawLine(cx + 10, g.y + 8, cx + 5, g.y + 13, Theme::WHITE);
+    t.drawLine(cx + 6, g.y + 8, cx + 11, g.y + 13, Theme::WHITE);
+    t.drawLine(cx + 11, g.y + 8, cx + 6, g.y + 13, Theme::WHITE);
     Theme::bubbleFontOn(t);
 
     // The tabs. The open one is a row taller and joins the panel below it,
@@ -341,13 +329,13 @@ void uiSysPropsTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool 
         const bool on = (i == s_tab);
         raised(t, tx, on ? g.tabY - 2 : g.tabY, g.tabW, on ? TAB_H + 4 : TAB_H);
         bold(t, tx + (g.tabW - boldWidth(t, TAB_NAME[i])) / 2, g.tabY + (on ? 1 : 3),
-             TAB_NAME[i], on ? NAVY : Theme::W95_DKSHADOW);
+             TAB_NAME[i], on ? Theme::GREEN : Theme::WHITE);
     }
 
     sunken(t, g.px, g.py, g.pw, g.ph);
     // The open tab's bottom edge is the panel's top edge: paint over the
     // seam so the two read as one surface.
-    t.fillRect(g.x + 5 + s_tab * g.tabW, g.py, g.tabW - 2, 2, Theme::W95_FACE);
+    t.fillRect(g.x + 5 + s_tab * g.tabW, g.py, g.tabW - 2, 2, Theme::BG);
 
     if      (s_tab == TAB_UPDATE) drawUpdateTab(t, g);
     else if (s_tab == TAB_NOTES)  drawNotesTab(t, g);
@@ -360,7 +348,7 @@ void uiSysPropsTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool 
         boldButton(t, b.laterX, g.btnY, b.laterW, BTN_H, "Later");
         boldButton(t, b.updX, g.btnY, b.updW, BTN_H, "Update now");
         // The default button, the one a keyboard would have focused.
-        t.drawRect(b.updX - 2, g.btnY - 2, b.updW + 4, BTN_H + 4, Theme::W95_DKSHADOW);
+        t.drawRect(b.updX - 2, g.btnY - 2, b.updW + 4, BTN_H + 4, Theme::WHITE);
     } else {
         boldButton(t, b.closeX, g.btnY, b.closeW, BTN_H, "Close");
     }

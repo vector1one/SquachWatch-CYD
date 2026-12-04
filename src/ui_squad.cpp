@@ -1,9 +1,9 @@
 // SquachWatch-CYD — the SQUAD screen. See include/ui_squad.h.
+#include "board_name.h"
 #include "ui_squad.h"
 
 #if SQUACH_MESH
 #include "theme.h"
-#include "squachy.h"
 #include "squachmesh.h"
 #include "meshtalk.h"
 #include "detection.h"
@@ -44,7 +44,7 @@ int16_t btnH() { return Theme::large() ? 34 : 26; }
 const float SCALE = 1.5f;
 
 const char* memberName(const SquachMesh::Peer& p) {
-    return (p.custom && p.name[0]) ? p.name : Squachy::nicknameAt(p.nick);
+    return (p.custom && p.name[0]) ? p.name : BoardName::fallback(p.nick);
 }
 
 bool visiting(const uint8_t* mac) {
@@ -125,9 +125,7 @@ void uiSquadTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool adv
         select(found < 0 ? 0 : (uint8_t)found);
     }
 
-    Theme::Palette saved = Theme::dimPaletteForOverlay(150);
     Theme::drawActiveBackground(t, now, 0, h, eng, advance);
-    Theme::restorePalette(saved);
     Theme::dimRegion(t, 0, 0, w, h, 110);
 
     t.setTextWrap(false);
@@ -161,13 +159,21 @@ void uiSquadTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool adv
         centred(t, s_roster ? "yet. ADD one nearby." : "right now.", cx, ny + 12);
     } else {
         const Mesh::SquadMember& m = s_members[s_sel];
-        Squachy::setOutfitPreview((int8_t)m.peer.outfit);
-        Squachy::setShadesPreview((int8_t)m.peer.shade);
-        Squachy::setAuraPreview(m.peer.aura ? 1 : 0);
-        Squachy::drawWaving(t, cx, baseY, now, SCALE, nullptr, false, 0, true);
-        Squachy::setAuraPreview(-1);
-        Squachy::setShadesPreview(-1);
-        Squachy::setOutfitPreview(-1);
+        (void)now; (void)SCALE;
+        {
+            // The member's address, boxed, where a picture used to be.
+            char mac[20];
+            snprintf(mac, sizeof mac, "%02X:%02X:%02X:%02X:%02X:%02X",
+                     s_members[s_sel].mac[0], s_members[s_sel].mac[1], s_members[s_sel].mac[2],
+                     s_members[s_sel].mac[3], s_members[s_sel].mac[4], s_members[s_sel].mac[5]);
+            t.drawRect(cx - 70, 70, 140, 60, Theme::GREEN);
+            t.setTextFont(1);
+            t.setTextSize(1);
+            t.setTextColor(Theme::GREEN, Theme::BG);
+            centred(t, "SQUAD BOARD", cx, 82);
+            t.setTextColor(Theme::WHITE, Theme::BG);
+            centred(t, mac, cx, 100);
+        }
 
         t.setTextSize(2);
         const int nameH = 18;
@@ -178,10 +184,10 @@ void uiSquadTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool adv
         t.setTextColor(Theme::CYAN, Theme::BG);
         char sub[40];
         if (s_roster)
-            snprintf(sub, sizeof sub, "%s  MET %ux  %u/%u", Squachy::outfitNameAt(m.peer.outfit),
+            snprintf(sub, sizeof sub, "MET %ux  %u/%u",
                      (unsigned)s_met[s_sel], (unsigned)(s_sel + 1), (unsigned)s_n);
         else
-            snprintf(sub, sizeof sub, "%s  %u/%u", Squachy::outfitNameAt(m.peer.outfit),
+            snprintf(sub, sizeof sub, "%u/%u",
                      (unsigned)(s_sel + 1), (unsigned)s_n);
         centred(t, sub, cx, baseY + 4 + nameH);
         Theme::bodyFontOff(t);

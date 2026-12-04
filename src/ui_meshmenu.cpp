@@ -1,11 +1,11 @@
 // SquachWatch-CYD — the SquachMesh menu. See include/ui_meshmenu.h.
+#include "board_name.h"
 #include "ui_meshmenu.h"
 
 #if SQUACH_MESH
 
 #include "theme.h"
 #include "settings.h"
-#include "squachy.h"
 #include "detection.h"
 #include "meshtalk.h"
 #include <Arduino.h>
@@ -85,9 +85,7 @@ void uiMeshMenuTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool 
 
     // Same knocked-back backdrop the other sub-screens use, so this reads as
     // part of the device rather than as a dialog bolted on.
-    Theme::Palette saved = Theme::dimPaletteForOverlay(150);
     Theme::drawActiveBackground(t, now, 0, h, eng, advance);
-    Theme::restorePalette(saved);
     Theme::dimRegion(t, 0, 0, w, h, 128);
 
     Theme::drawListHeading(t, "SQUACHMESH", Theme::VAPOR_PINK);
@@ -99,8 +97,8 @@ void uiMeshMenuTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool 
     if (g_scroll < 0) g_scroll = 0;
     auto rowY = [&](int k) { return (k < g_scroll || k >= g_scroll + vis) ? -1 : top + (k - g_scroll) * rowH; };
 
-    const char* nm = Squachy::customName();
-    if (!nm) nm = Squachy::nickname();
+    const char* nm = BoardName::custom();
+    if (!nm) nm = "NOT SET";
 
     // Transmit is coloured by state rather than just labelled, because it is
     // the row with a consequence: green reads as "you are visible to anybody

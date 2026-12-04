@@ -11,9 +11,6 @@
 #include "settings.h"
 #include "blackbox.h"
 #include "ota_core.h"
-#include "bingo.h"
-#include "dex.h"
-#include "regulars.h"
 #include "my_alerts.h"
 #include "clock.h"
 #include "sound.h"
@@ -67,7 +64,6 @@ static void logOwner(const Detection& det, uint8_t st, uint8_t frame) {
 #endif
 #if SQUACH_MESH
 #include "squachmesh.h"
-#include "squachy.h"
 #include "settings.h"
 #endif
 #if SQW_BLE && !defined(TAB5)   // the P4 has no controller of its own, so no esp_bt.h
@@ -1915,9 +1911,6 @@ void DetectionEngine::processDeauthQ() {
                     row.active = true;
                     _typeCounts[(uint8_t)DetectionType::DEAUTH]++;
                 }
-                Bingo::note(DetectionType::DEAUTH);
-                Dex::note(DetectionType::DEAUTH, e.rssi);
-                Regulars::note(e.mac, DetectionType::DEAUTH);
                 _latest = &row;
                 _latestNew = false;      // the row the first flood made
                 _latestSeq = _latestSeq + 1;
@@ -1995,9 +1988,6 @@ void DetectionEngine::postBle(Detection d) {
             _log[slot].lastSeen = millis();
             Trail::noteSighting(_log[slot], d.rssi, millis());
             Trail::noteOwner(_log[slot], d.owner, millis());
-            Bingo::note(d.type);
-            Dex::note(d.type, d.rssi);
-            Regulars::note(d.mac, d.type);
             if (reactivating) {
                 _log[slot].hits++;
                 _log[slot].active = true;
@@ -2031,9 +2021,6 @@ void DetectionEngine::postLora(Detection d) {
         }
         row.rssi     = d.rssi;
         row.lastSeen = now;
-        Bingo::note(d.type);
-        Dex::note(d.type, d.rssi);
-        Regulars::note(d.mac, d.type);
         if (!row.active) {
             row.active = true;
             _typeCounts[(uint8_t)d.type]++;
@@ -2664,9 +2651,6 @@ void DetectionEngine::processWiFiQ() {
             if (memcmp(_log[slot].mac, e.mac, 6) == 0 &&
                 _log[slot].type == t) {
                 bool reactivating = !_log[slot].active;
-                Bingo::note(t);
-                Dex::note(t, e.rssi);
-                Regulars::note(e.mac, t);
                 _log[slot].hits++;
                 {
                     const uint8_t nowAt = (uint8_t)(millis() >> 11);
@@ -2769,8 +2753,6 @@ void DetectionEngine::pushLog(const Detection& d) {
     // per new detection on the task that receives the adverts was what let
     // a bench flood of new trackers back the radio up until the heap went.
     _lifetimeDirty = true;
-    Bingo::note(d.type);
-    Dex::note(d.type, d.rssi);
     const uint8_t next = (uint8_t)((_sdQHead + 1) % SD_Q_CAP);
     if (next != _sdQTail) { _sdQ[_sdQHead] = d; _sdQHead = next; }
     queueBlackBox(d, false);

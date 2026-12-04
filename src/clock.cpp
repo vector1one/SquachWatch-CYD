@@ -1,6 +1,5 @@
 // SquachWatch-CYD — wall-clock time. See clock.h.
 #include "clock.h"
-#include "december.h"
 #include "serial_flush.h"
 #include "security.h"   // a locked device takes no console commands
 #include "ota_wifi.h"    // the WIFI command lists the saved networks
@@ -13,15 +12,11 @@ void consoleFrameShot();     // main.cpp: SENSE SHOT
 #include <esp_phy_init.h> // RADIO FULLCAL (not on the Tab5: the P4 has no radio of its own)
 #endif
 #include "settings.h"
-#include "encounters.h"    // ENCOUNTER <n>, for the bench
 #include "blackbox.h"    // BLACKBOX dumps it
-#include "pet.h"         // YETI DISCO / YETI FLOSS
 #include "ota_core.h"    // VERTEST, on bench builds
 #include "frame_push.h"  // PUSH, the frame-push switch
 #include "fast_sprite.h" // FAST, the sprite fast-path switch
-#include "ui_clear.h"    // PACE, the mascot step clock
 #include "draw_band.h"   // BAND, the 3.5in row gate
-#include "squachy.h"     // TEMPO, his durations
 #if defined(BENCH_TOOLS) && SQUACH_MESH
 #include "meshtalk.h"    // SQUAD JOIN / SAY / TEXT / EMOTE, for testing the phone app
 #endif
@@ -75,18 +70,6 @@ extern volatile bool g_consoleMeaty;
 extern volatile bool g_consolePet;
 extern volatile bool g_consoleJail;
 extern volatile bool g_consoleFree;
-#if SQW_DEVTOOLS
-extern volatile uint8_t  g_devKey;
-extern volatile uint16_t g_devKeyMs;
-extern char g_devSdPath[48];
-extern volatile bool g_devGpsLogRearm;
-extern volatile bool     g_devShot;
-extern volatile bool g_devShotExt;
-extern volatile bool     g_devQuiet;
-extern volatile uint8_t  g_devImu;
-extern char              g_devType[48];
-extern volatile uint8_t  g_devTypeAt, g_devTypeN;
-#endif
 extern volatile bool g_consoleOutfitSet;
 extern volatile bool g_consoleAura;
 extern volatile int8_t g_consoleOutfit;
@@ -616,78 +599,11 @@ void pollSerial() {
 #endif
         if (strcasecmp(line, "INVERT") == 0) { g_consoleInvert = true; continue; }
         if (strcasecmp(line, "ADC") == 0)    { g_consoleAdc = true; continue; }
-        if (strcasecmp(line, "XYZZY") == 0)  { g_consoleXyzzy = true; continue; }
-#if SQW_DEVTOOLS
-        if (strcasecmp(line, "SHOT") == 0)      { g_devShot = true; continue; }
-        if (strcasecmp(line, "SHOT EXT") == 0)  { g_devShotExt = true; continue; }
-        if (strcasecmp(line, "POKE") == 0)      { g_devImu = 1; continue; }
-        if (strncasecmp(line, "TYPE ", 5) == 0) {
-            g_devTypeN = 0;
-            strncpy(g_devType, line + 5, sizeof g_devType - 1);
-            g_devType[sizeof g_devType - 1] = 0;
-            g_devTypeAt = 0; g_devTypeN = (uint8_t)strlen(g_devType);
-            continue;
-        }
-        if (strcasecmp(line, "TOSS") == 0)      { g_devImu = 2; continue; }
-        if (strncasecmp(line, "SKIN ", 5) == 0) { Settings::setAlertSkin((uint8_t)atoi(line + 5));
-                                                  Serial.printf("[dev] skin %u\n", Settings::alertSkin()); continue; }
-        if (strcasecmp(line, "QUIET") == 0)     { g_devQuiet = !g_devQuiet;
-                                                  Serial.printf("[dev] alerts %s\n", g_devQuiet ? "QUIET" : "on"); continue; }
-        if (strcasecmp(line, "KEY NEXT") == 0)  { g_devKey = 1; continue; }
-        if (strcasecmp(line, "KEY PREV") == 0)  { g_devKey = 2; continue; }
-        if (strcasecmp(line, "KEY HOME") == 0)  { g_devKey = 3; continue; }
-        if (strcasecmp(line, "KEY BACK") == 0)  { g_devKey = 5; continue; }
-        if (strcasecmp(line, "KEY SELECT") == 0) { g_devKey = 6; continue; }
-        if (strcasecmp(line, "HOTS") == 0)      { g_devKey = 7; continue; }
-        if (strcasecmp(line, "GPSPROBE") == 0)  { g_devKey = 8; continue; }
-        if (strcasecmp(line, "EXTID") == 0)     { g_devKey = 9; continue; }
-        if (strcasecmp(line, "SDTRY") == 0)     { g_devKey = 10; continue; }
-        if (strcasecmp(line, "SD LS") == 0)     { g_devKey = 11; continue; }
-        if (strncasecmp(line, "SD CAT ", 7) == 0) {
-            snprintf(g_devSdPath, sizeof g_devSdPath, "%s%s", line[7] == '/' ? "" : "/", line + 7);
-            g_devKey = 12; continue;
-        }
-        if (strncasecmp(line, "KEY PRESS", 9) == 0) {
-            g_devKeyMs = (uint16_t)atoi(line + 9);
-            g_devKey = 4;
-            continue;
-        }
-#endif
         if (strcasecmp(line, "LEGEND") == 0) { g_consoleLegend = true; continue; }
-        if (strcasecmp(line, "CLIPPY") == 0) { g_consoleClippy = true; continue; }
         // The yeti pet's dances, on demand: now if he is there, else he comes on.
-        if (strcasecmp(line, "YETI DISCO") == 0) { Pet::yetiDance(0); Serial.println("[yeti] disco"); continue; }
-        if (strcasecmp(line, "YETI FLOSS") == 0) { Pet::yetiDance(1); Serial.println("[yeti] floss"); continue; }
-        if (strcasecmp(line, "TOASTER") == 0) { g_consoleToaster = true; continue; }
         // MOTHMAN LOCK: find him again, from the red eyes in the treeline.
-        if (strcasecmp(line, "MOTHMAN LOCK") == 0) {
-            Serial.println(Squachy::relockMothman()
-                ? "[mothman] locked: tap the red eyes in Fireflies"
-                : "[mothman] could not save discovery reset");
-            continue;
-        }
         // MEATY unlocks him; MEATY IGLOO / DOG / SHAKE / SPLIT / DANCE, his shapes on demand.
-        if (strcasecmp(line, "MEATY") == 0) { g_consoleMeaty = true; continue; }
-        if (strncasecmp(line, "MEATY ", 8) == 0) {
-            const char* w = line + 8;
-            // MEATY LOCK: take him back, so the igloo can be knocked on again.
-            // A board with the master unlock gets him back at the next boot.
-            if (strcasecmp(w, "LOCK") == 0) { Squachy::relockMeaty(); Serial.println("[meaty] locked: knock on the SNOWFALL igloo"); continue; }
-            const int8_t k = strcasecmp(w, "IGLOO") == 0 ? 0 : strcasecmp(w, "DOG") == 0 ? 1 : strcasecmp(w, "SHAKE") == 0 ? 2 : strcasecmp(w, "SPLIT") == 0 ? 3 : strcasecmp(w, "DANCE") == 0 ? 4 :
-                             strcasecmp(w, "WAVE") == 0 ? 5 : strcasecmp(w, "SHRUG") == 0 ? 6 : strcasecmp(w, "HIPS") == 0 ? 7 :
-                             strcasecmp(w, "SCRATCH") == 0 ? 8 : strcasecmp(w, "POINT") == 0 ? 9 : -1;
-            if (k >= 0) { Pet::meatyAct(k); Serial.printf("[meaty] %s (if he is the pet on screen)\n", w); }
-            else Serial.println("[meaty] MEATY IGLOO | DOG | SHAKE | SPLIT | DANCE | WAVE | SHRUG | HIPS | SCRATCH | POINT");
-            continue;
-        }
-        if (strcasecmp(line, "BALL") == 0)    { g_consoleBall = true; continue; }
-        if (strcasecmp(line, "RING") == 0)    { g_consoleRing = true; continue; }
-        if (strcasecmp(line, "PET") == 0)     { g_consolePet = true; continue; }
-        if (strcasecmp(line, "JAIL") == 0)    { g_consoleJail = true; continue; }
-        if (strcasecmp(line, "FREE") == 0)    { g_consoleFree = true; continue; }
         if (strncasecmp(line, "HEADSUP ", 8) == 0) { g_consoleHeadsUp = (uint8_t)atoi(line + 8); continue; }
-        if (strcasecmp(line, "AURA") == 0)   { g_consoleAura = true; continue; }
-        if (strncasecmp(line, "OUTFIT ", 7) == 0) { g_consoleOutfit = (int8_t)atoi(line + 7); g_consoleOutfitSet = true; continue; }
         if (strcasecmp(line, "PINS") == 0)   { g_consolePins = true; continue; }
         if (strcasecmp(line, "I2C") == 0)    { g_consoleI2c = true; continue; }
         if (strcasecmp(line, "WATCHTEST") == 0) { g_consoleWatchTest = true; continue; }
@@ -732,23 +648,6 @@ void pollSerial() {
         if (strcasecmp(line, "WIGLE") == 0)        { g_consoleGps = 7; continue; }
         if (strcasecmp(line, "WIGLE ALL") == 0)    { g_consoleGps = 8; continue; }
         if (strcasecmp(line, "WIGLE CLEAR") == 0)  { g_consoleGps = 9; continue; }
-        // ENCOUNTER <0-8>, for the bench: that random encounter, now (the
-        // order of Encounters::Kind: DRIFTER GOBLIN ICONS ZOOMIES KAIJU LOST
-        // TWIN ABDUCT ELDER). ENCOUNTER <n> SHINY makes it a shiny.
-        if (strncasecmp(line, "ENCOUNTER ", 10) == 0) {
-            const int k = atoi(line + 10);
-            // ENCOUNTER MISS [1-5]: the die drops and comes to nothing (a 1
-            // bounces off his head). ENCOUNTER FREE puts a free roll's die on
-            // the floor, ENCOUNTER ROLL throws it.
-            if (strncasecmp(line + 10, "MISS", 4) == 0) Encounters::forceMiss((uint8_t)atoi(line + 14));
-            else if (strncasecmp(line + 10, "FREE", 4) == 0) { Encounters::setFree(true); Serial.println("[encounter] a free roll is waiting"); }
-            else if (strncasecmp(line + 10, "ROLL", 4) == 0) Serial.println(uiClearFreeRoll() ? "[encounter] rolling the free one" : "[encounter] no free roll waiting");
-            else if (strncasecmp(line + 10, "PLAY", 4) == 0) uiClearDiePlayNow();   // the waiting die goes over to be booted
-            else if (k >= 0 && k < (int)Encounters::Kind::COUNT) {
-                Encounters::force((Encounters::Kind)k, strcasestr(line, "SHINY") != nullptr);
-            } else Serial.println("[encounter] ENCOUNTER 0-9: DRIFTER GOBLIN ICONS ZOOMIES KAIJU LOST TWIN ABDUCT ELDER MIMIC");
-            continue;
-        }
         // WIGLEKEY <WiGLE's "Encoded for use" value>, from the flasher page:
         // the key for UPLOAD NOW. WIGLEKEY CLEAR forgets it. Never echoed.
         if (strncasecmp(line, "WIGLEKEY", 8) == 0) {
@@ -802,17 +701,6 @@ void pollSerial() {
                 for (uint8_t i = 0; i < zoneCount(); i++) Serial.printf(" %s,", zoneName(i));
                 Serial.println();
             }
-#if defined(SQW_DEVTOOLS)
-        } else if (strcasecmp(line, "UNCHOOSE ZONE") == 0) {
-            Settings::unmarkTimeZoneChosen();
-            Serial.println("[zone] not chosen: the card will ask again");
-        } else if (strcasecmp(line, "FORGET CLOCK") == 0) {
-            // As after a power-off: the time stays, marked a guess, until a
-            // real source sets it again.
-            setGuess(true);
-            g_devGpsLogRearm = true;
-            Serial.println("[clock] marked a guess until a real source sets it");
-#endif
         } else if (strncasecmp(line, "TIME ", 5) == 0) {
             const uint32_t e = (uint32_t)strtoul(line + 5, nullptr, 10);
             if (setEpoch(e)) {
@@ -829,19 +717,6 @@ void pollSerial() {
             // runPrimBench() in main.cpp. Runs on the next pass of loop().
             g_benchPrimNow = true;
             Serial.println("[prim] on the next frame");
-        } else if (strncasecmp(line, "XMAS", 4) == 0) {
-            // XMAS 0: the December look by the date (Dec 1-26); 1: always
-            // on; 2: always off. Until the next boot. See december.h.
-            December::setForce((uint8_t)atoi(line + 4));
-            Serial.printf("[xmas] %u (0 by date, 1 on, 2 off)\n", December::force());
-        } else if (strncasecmp(line, "BG ", 3) == 0) {
-            // BG N: show background N until the next boot, without saving it.
-            // For timing them one after another off the [frame] line.
-            const long n = strtol(line + 3, nullptr, 10);
-            if (n >= 0 && Settings::previewBackground((Settings::Background)n))
-                Serial.printf("[bg] %ld %s\n", n, Settings::backgroundName((Settings::Background)n));
-            else
-                Serial.printf("[bg] no background %ld\n", n);
         } else if (strncasecmp(line, "BAND", 4) == 0) {
             // BAND ON/OFF: the 3.5in's per-pass row gate. Nothing anywhere
             // else -- the other boards draw one pass over a whole frame, and
@@ -851,24 +726,6 @@ void pollSerial() {
             if (strncasecmp(arg, "ON", 2) == 0)       DrawBand::setEnabled(true);
             else if (strncasecmp(arg, "OFF", 3) == 0) DrawBand::setEnabled(false);
             Serial.printf("[band] row gate %s\n", DrawBand::enabled() ? "on" : "off (whole screen, both passes)");
-        } else if (strncasecmp(line, "TEMPO", 5) == 0) {
-            // TEMPO P: every one of Squachy's durations at P percent, kept.
-            const char* arg = line + 5;
-            while (*arg == ' ') arg++;
-            if (*arg >= '0' && *arg <= '9') {
-                Settings::setMascotTempoPct((uint8_t)strtoul(arg, nullptr, 10));
-                Squachy::setTempo(Settings::mascotTempoPct());
-            }
-            Serial.printf("[tempo] Squachy at %u%% -- a 2 s mood lasts %lu ms\n",
-                          (unsigned)Settings::mascotTempoPct(), (unsigned long)(2000UL * Settings::mascotTempoPct() / 100));
-        } else if (strncasecmp(line, "PACE", 4) == 0) {
-            // PACE N: the mascot steps every N ms from now on (this boot).
-            // PACE alone reports. For choosing the number by eye.
-            const char* arg = line + 4;
-            while (*arg == ' ') arg++;
-            if (*arg >= '0' && *arg <= '9') uiMascotStepSet((uint32_t)strtoul(arg, nullptr, 10));
-            Serial.printf("[pace] mascot steps every %lu ms (%lu a second)\n",
-                          (unsigned long)uiMascotStepMs(), (unsigned long)(1000 / uiMascotStepMs()));
         } else if (strncasecmp(line, "FAST", 4) == 0) {
             // FAST ON / FAST OFF: the sprite's fast primitives, or the library's.
 #if defined(ARDUINO_ARCH_ESP32)

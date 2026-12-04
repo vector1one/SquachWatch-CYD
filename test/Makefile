@@ -23,7 +23,7 @@ CXX      ?= g++
 CXXFLAGS := -std=c++17 -O1 -g -Wall -Wextra -Wno-unused-parameter \
             -I$(SIM) -I$(INC)
 
-TESTS := remote_id_test ibeacon_test signatures_test emitter_roundtrip_test ignore_list_test hacker_test pwnagotchi_test shim_fidelity_test squachmesh_test qwerty_test meshmsg_test device_info_test security_test emote_script_test blackbox_test bingo_test hunt_test bgretire_test autoquiet_test framepush_test touchfit_test logindex_test dex_test regulars_test spam_test gnss_test sd_row_test wigle_test wardrive_test wardrive_seen_test privacy_test mesh_airtime_test mesh_tx_policy_test mesh_appearance_test mesh_visit_appearance_test rawkind_test huntswap_test adfields_test myalerts_test places_test alert_skin_test goblin_test encounters_test
+TESTS := remote_id_test ibeacon_test signatures_test emitter_roundtrip_test ignore_list_test hacker_test pwnagotchi_test shim_fidelity_test squachmesh_test qwerty_test meshmsg_test device_info_test security_test blackbox_test hunt_test autoquiet_test framepush_test touchfit_test logindex_test spam_test gnss_test sd_row_test wigle_test wardrive_test wardrive_seen_test privacy_test mesh_airtime_test mesh_tx_policy_test rawkind_test huntswap_test adfields_test myalerts_test places_test alert_skin_test
 
 # Only the units under test get linked in. Pulling the whole firmware
 # would drag in TFT_eSPI, NimBLE and the UI, and a test that needs a
@@ -37,9 +37,6 @@ ignore_list_test_SRCS        := $(SRC)/ignore_list.cpp
 myalerts_test_SRCS           := $(SRC)/my_alerts.cpp
 hacker_test_SRCS             := $(SRC)/signatures.cpp
 pwnagotchi_test_SRCS         := $(SRC)/signatures.cpp
-goblin_test_SRCS             := $(SRC)/goblin.cpp
-encounters_test_SRCS         := $(SRC)/encounters.cpp
-encounters_test_FLAGS        := -DENCOUNTERS_DICE_ONLY=1
 squachmesh_test_SRCS         := $(SRC)/squachmesh.cpp
 # The codec is #if SQUACH_MESH so it stays out of every shipping board.
 # The test is the one place that wants it compiled regardless of build env.
@@ -50,8 +47,6 @@ qwerty_test_FLAGS            := -DSQUACH_MESH=1
 meshmsg_test_SRCS            := $(SRC)/meshmsg.cpp $(SRC)/meshwords.cpp
 meshmsg_test_FLAGS           := -DSQUACH_MESH=1
 # The emote scripts' tables and the setup byte's arithmetic.
-emote_script_test_SRCS       := $(SRC)/emote_script.cpp
-emote_script_test_FLAGS      := -DSQUACH_MESH=1
 # The pages against the signature tables and the emulator's profiles.
 device_info_test_SRCS        := $(SRC)/device_info.cpp $(SRC)/signatures.cpp
 # The lock's arithmetic, through the sim's Preferences shim.
@@ -63,19 +58,14 @@ blackbox_test_FLAGS          := -DBLACKBOX_TEST
 # One LOG row per device, over the same RAM flash.
 logindex_test_SRCS           := $(SRC)/blackbox.cpp $(SRC)/gnss.cpp $(SRC)/log_index.cpp
 # The DEX's cards and the record, through the Preferences shim; the clock is stubbed.
-dex_test_SRCS                := $(SRC)/dex.cpp $(SIM)/detection_sim.cpp $(SRC)/remote_id.cpp $(SRC)/places.cpp
 # The neighbours table; the clock is stubbed.
-regulars_test_SRCS           := $(SRC)/regulars.cpp
 # Places, the trail over them, and the AirTag status byte it reads.
 places_test_SRCS             := $(SRC)/places.cpp $(SRC)/signatures.cpp
 # The card: winnable, and it keeps what it earned. The clock is stubbed in
 # the test; the engine comes along for its lifetime counts.
-bingo_test_SRCS              := $(SRC)/bingo.cpp $(SIM)/detection_sim.cpp $(SRC)/remote_id.cpp $(SRC)/places.cpp
-bingo_test_FLAGS             := -DSQUACH_MESH=1
 # An unfinished egg hunt, through the settings store. Theme and Clock are
 # stubbed in the test; settings.cpp only calls a handful of each.
 autoquiet_test_SRCS       := $(SIM)/detection_sim.cpp $(SRC)/remote_id.cpp $(SRC)/places.cpp
-bgretire_test_SRCS := $(SRC)/settings.cpp
 hunt_test_SRCS               := $(SRC)/settings.cpp
 privacy_test_SRCS            := $(SRC)/settings.cpp
 huntswap_test_SRCS           := $(SIM)/detection_sim.cpp $(SRC)/remote_id.cpp $(SRC)/places.cpp
@@ -220,9 +210,5 @@ $(OUT)/meshcrypto_test: $(CRYPTO_OBJS)
 # SquachMesh PASSIVE primary-advertisement regression suite
 mesh_airtime_test_SRCS       :=
 mesh_tx_policy_test_SRCS     :=
-mesh_appearance_test_SRCS    := $(SRC)/squachmesh.cpp
-mesh_appearance_test_FLAGS   := -DSQUACH_MESH=1
 mesh_primary_transport_test_SRCS  := $(SRC)/meshmsg.cpp $(SRC)/meshwords.cpp $(SRC)/squachmesh.cpp
 mesh_primary_transport_test_FLAGS := -DSQUACH_MESH=1
-mesh_visit_appearance_test_SRCS :=
-mesh_visit_appearance_test_FLAGS := -DSQUACH_MESH=1

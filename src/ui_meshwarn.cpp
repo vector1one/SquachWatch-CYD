@@ -26,7 +26,7 @@ namespace {
 // meshtalk.cpp). That is a real disclosure and it goes on this screen, not in
 // a menu note somebody may never read.
 const char* const PARAS[] = {
-    "TRANSMIT broadcasts a Bluetooth advert every 1.5 seconds, carrying a fixed address that never changes and your Squachy's name and outfit.",
+    "TRANSMIT broadcasts a Bluetooth advert every 1.5 seconds, carrying a fixed address that never changes and this board's name.",
     "Anyone nearby with a scanner can log that address with a time and a place. Because it never changes, those sightings join up into a record of where you have been.",
     "The same trick this device warns you about.",
     "Messages are encrypted. That you sent one is not.",
@@ -66,7 +66,7 @@ void drawAsWindow(TFT_eSPI& t) {
 
     t.setTextFont(1);
     t.setTextSize(2);
-    t.setTextColor(WARN_RED, Theme::W95_FACE);
+    t.setTextColor(WARN_RED, Theme::BG);
     t.setCursor(tx, y);
     t.print("THIS MAKES YOU TRACKABLE");
     y += t.fontHeight() + 8;
@@ -75,7 +75,7 @@ void drawAsWindow(TFT_eSPI& t) {
     int maxW = tw;
     if (maxW > 79 * t.textWidth("M")) maxW = 79 * t.textWidth("M");
     const int lineH = t.fontHeight() + 1;
-    t.setTextColor(Theme::BLACK, Theme::W95_FACE);
+    t.setTextColor(Theme::WHITE, Theme::BG);
     for (uint8_t p = 0; p < PARA_N; p++) {
         char lines[8][80];
         const uint8_t n = Theme::wrapText(t, PARAS[p], maxW, lines, 8);
@@ -94,7 +94,7 @@ void drawAsWindow(TFT_eSPI& t) {
     const char* q = "Turn on SquachMesh?";
     const int qx = (w - t.textWidth(q)) / 2, qy = by - t.fontHeight() - 8;
     t.setCursor(qx, qy);     t.print(q);
-    t.setTextColor(Theme::BLACK);   // transparent: the second pass only thickens
+    t.setTextColor(Theme::WHITE);   // transparent: the second pass only thickens
     t.setCursor(qx + 1, qy); t.print(q);
     Theme::bodyFontOff(t);
 
@@ -113,9 +113,7 @@ void uiMeshWarnTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool 
 
     // Knocked back further than the menu behind it (110 against 128). This
     // screen is all small text and it has to be read, not glanced at.
-    Theme::Palette saved = Theme::dimPaletteForOverlay(150);
     Theme::drawActiveBackground(t, now, 0, h, eng, advance);
-    Theme::restorePalette(saved);
     Theme::dimRegion(t, 0, 0, w, h, 110);
 
     if (Theme::large()) { drawAsWindow(t); return; }

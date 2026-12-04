@@ -2,7 +2,6 @@
 #include "ui_hunt.h"
 #include "theme.h"
 #include "privacy.h"
-#include "squachy.h"
 #include <Arduino.h>
 
 // -100..-30 dBm covers "barely there" to "right next to it" for both
@@ -63,7 +62,6 @@ void uiHuntInit(TFT_eSPI& t) {
     s_stalledFired    = false;
     s_caughtUntil     = 0;
     s_caughtFired     = false;
-    Squachy::huntReaction(Squachy::HuntMoment::STARTED);
 }
 
 bool uiHuntHitBack(int x, int y, int screenW, int screenH) {
@@ -169,14 +167,14 @@ void uiHuntTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool adva
     // A compact screen (240x135) puts him in a column on the left and the
     // gauge in the rest, centred in it, instead of one above the other.
     const bool tiny = Theme::compact();
-    const int colX = tiny ? 70 : 0, colW = w - colX;
-    const int sqH = tiny ? bodyBottom - bodyTop - 6 : 44;
-    Squachy::tick(t, tiny ? 36 : w / 2, bodyTop, sqH, now, advance, 0.6f, true);
+    (void)advance;
+    const int colX = 0, colW = w;
+    const int sqH = 4;
 
     Theme::bodyFontOn(t);
     t.setTextWrap(false);
     t.setTextColor(Theme::CYAN, Theme::BG);
-    int labelY = tiny ? bodyTop + 2 : bodyTop + sqH + 2;
+    int labelY = bodyTop + sqH + 2;
     char pv[40];
     const char* label = Privacy::name(eng.huntLabel(), pv, sizeof pv);
     int lw = t.textWidth(label);
@@ -190,7 +188,6 @@ void uiHuntTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool adva
     // there's enough history for a warmer/colder trend (needs 2+).
     if (rssiN > 0 && !s_gotFirstSignal) {
         s_gotFirstSignal = true;
-        Squachy::huntReaction(Squachy::HuntMoment::FIRST_SIGNAL);
     }
 
     // A hunt that's dragged on a while without ever reaching HOT gets
@@ -198,7 +195,6 @@ void uiHuntTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool adva
     // tick is cheap enough not to bother gating further.
     if (!s_everHot && !s_stalledFired && (now - s_enterMs) >= STALLED_MS) {
         s_stalledFired = true;
-        Squachy::huntReaction(Squachy::HuntMoment::STALLED);
     }
 
     // Taller on the large panels: a size-3 readout over a body-font trend.
@@ -229,7 +225,7 @@ void uiHuntTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool adva
     // every tick it stays there -- re-arms if the signal drops back out
     // so a genuine re-approach (walked away, came back) can fire again.
     if (rssiN > 0 && frac >= 0.92f) {
-        if (!s_hotFired) { Squachy::huntReaction(Squachy::HuntMoment::HOT); s_hotFired = true; }
+        s_hotFired = true;
         s_everHot = true;
     } else {
         s_hotFired = false;
@@ -239,7 +235,6 @@ void uiHuntTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool adva
         s_caughtUntil = now + CAUGHT_HOLD;
         if (!s_caughtFired) {
             s_caughtFired = true;
-            Squachy::huntReaction(Squachy::HuntMoment::HOT);
         }
     } else if (rssiN >= 1 && latestRssi < CAUGHT_DBM - 10 && !uiHuntCaught()) {
         s_caughtFired = false;         // walked off again: the next catch counts
@@ -275,8 +270,6 @@ void uiHuntTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool adva
         // Only on an actual change -- not every tick the trend still
         // reads the same way, or he'd never shut up.
         if (cur != s_lastTrend) {
-            if (cur == TrendState::WARMER) Squachy::huntReaction(Squachy::HuntMoment::WARMER);
-            else if (cur == TrendState::COLDER) Squachy::huntReaction(Squachy::HuntMoment::COLDER);
             s_lastTrend = cur;
         }
     }

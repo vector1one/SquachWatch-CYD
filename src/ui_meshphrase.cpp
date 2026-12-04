@@ -58,10 +58,10 @@ bool s_win = false;
 const int WIN_M = 8;
 const uint16_t NAVY = 0x0010, DARK_RED = 0xA000, DARK_GREEN = 0x0400;
 int textX()   { return s_win ? WIN_M + 12 : 8; }
-uint16_t ground() { return s_win ? Theme::W95_FACE : Theme::BG; }
+uint16_t ground() { return Theme::BG; }
 // The screen's colours, as they read on the window's light grey.
 uint16_t ink(uint16_t c) {
-    if (!s_win) return c;
+    return c;
     if (c == Theme::RED)   return DARK_RED;
     if (c == Theme::GREEN) return DARK_GREEN;
     if (c == Theme::VAPOR_YELLOW) return NAVY;
@@ -397,9 +397,7 @@ void uiMeshPhraseTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, boo
         s_mode      = Mode::SHOW;
     }
 
-    Theme::Palette saved = Theme::dimPaletteForOverlay(150);
     Theme::drawActiveBackground(t, now, 0, h, eng, advance);
-    Theme::restorePalette(saved);
     Theme::dimRegion(t, 0, 0, w, h, 110);
 
     for (bool& b : s_btnOn) b = false;

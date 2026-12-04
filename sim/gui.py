@@ -15,8 +15,8 @@ Two modes:
            and every transition, debounce and long-press is the
            firmware's own. Use this for "does the UI actually work".
 
-  GALLERY  drives ./squachsim, the one-shot renderer: pick a screen, a
-           background and a theme and get an animation loop of it. No
+  GALLERY  drives ./squachsim, the one-shot renderer: pick a screen and
+           get an animation loop of it. No
            navigation, no state -- it calls one screen's Tick() directly,
            so it can show screens that are awkward to reach by hand.
            Use this for "does this screen look right".
@@ -52,17 +52,8 @@ SQUACHWATCH = os.environ.get("SQUACHWATCH", os.path.dirname(HERE))
 # hardware. Factory reset deletes it.
 NVS_DIR = os.path.join(HERE, ".nvs")
 
-SCREENS = ["clear", "log", "alert", "settings", "diary", "hunt",
-           "rawscan", "watchalert", "colorcheck", "boot"]
-
-# Mirrors Settings::Background in include/settings.h -- order matters,
-# the index is what --bg takes.
-BACKGROUNDS = ["MATRIX RAIN", "STARFIELD", "FLYING TOASTERS", "AQUARIUM",
-               "TERMINAL LOG", "FIREFLIES", "FIRE", "SNOWFALL",
-               "RF SPECTRUM", "WIREFRAME TUNNEL", "SYNTHWAVE"]
-
-# Theme::kPalettes in src/theme.cpp.
-THEMES = ["VAPRW4VE", "CYB3RGR33N", "AMB3RTERM", "BUBBL3GUM", "GH0ST", "BL00D"]
+SCREENS = ["clear", "log", "alert", "settings", "hunt", "rawscan",
+           "watchalert", "colorcheck", "sysprops", "meshmenu", "boot"]
 
 # Fallback only. DetectionType gains members often enough that a
 # hardcoded copy here would go stale, so it's read from the firmware's
@@ -112,12 +103,6 @@ def render(params):
     cmd = [BINARY, screen, "--sequence", str(seq), "--frames", str(frames)]
     if portrait:
         cmd.append("--portrait")
-    if params.get("onboard", ["0"])[0] == "1":
-        cmd.append("--onboard")
-    for flag, key in (("--bg", "bg"), ("--theme", "theme")):
-        val = params.get(key, [""])[0]
-        if val != "":
-            cmd += [flag, str(int(val))]
 
     # A temp file rather than stdout: the emulator already writes raw
     # frames to a path, and this keeps its stdout free for the geometry
@@ -491,17 +476,8 @@ PAGE = """<!doctype html>
     <label>Screen
       <select id="screen-sel"></select>
     </label>
-    <label>Background
-      <select id="bg"></select>
-    </label>
-    <label>Theme
-      <select id="theme"></select>
-    </label>
     <label class="check">
       <input type="checkbox" id="portrait"> Portrait (240x320)
-    </label>
-    <label class="check">
-      <input type="checkbox" id="onboard"> First-boot walkthrough
     </label>
     <label>Warm-up frames
       <input type="number" id="frames" value="90" min="1" max="600" step="10">
@@ -514,7 +490,7 @@ PAGE = """<!doctype html>
 </main>
 
 <script>
-const SCREENS = __SCREENS__, BACKGROUNDS = __BACKGROUNDS__, THEMES = __THEMES__;
+const SCREENS = __SCREENS__;
 const TYPES = __TYPES__;
 const $ = id => document.getElementById(id);
 
@@ -719,7 +695,7 @@ $('trigBtn').onclick = () => {
 // The firmware does the deciding; this only says why.
 function meshHint(s) {
   if (!s.present) return ['Nobody nearby. Bring it nearby to start a visit.'];
-  if (!s.detect) return ['It is in range, but your DETECT is off, so your Squachy cannot see it.',
+  if (!s.detect) return ['It is in range, but your DETECT is off, so the board cannot see it.',
                          'Settings > SQUACHMESH > DETECT, or Set up.'];
   if (!s.visiting) return ['In range. It turns up with its next advert.'];
   const out = ['Visiting your main screen.'];
@@ -788,8 +764,6 @@ liveZoom();
 
 /* ---------------------------- gallery ----------------------------- */
 SCREENS.forEach(s => $('screen-sel').add(new Option(s, s)));
-BACKGROUNDS.forEach((b, i) => $('bg').add(new Option(b, i)));
-THEMES.forEach((t, i) => $('theme').add(new Option(t, i)));
 
 const canvas = $('screen'), ctx = canvas.getContext('2d');
 let frames = [], idx = 0, timer = null, playing = true, rendered = false;
@@ -813,10 +787,7 @@ function play() {
 async function render() {
   const p = new URLSearchParams({
     screen: $('screen-sel').value,
-    bg: $('bg').value,
-    theme: $('theme').value,
     portrait: $('portrait').checked ? 1 : 0,
-    onboard: $('onboard').checked ? 1 : 0,
     frames: $('frames').value,
     seq: $('seq').value
   });
@@ -860,7 +831,7 @@ $('shotBtn').onclick = () => {
 };
 // Re-render on any control change -- it's fast enough that an explicit
 // Render click is only needed if you want to re-roll the randomness.
-['screen-sel','bg','theme','portrait','onboard','frames','seq']
+['screen-sel','portrait','frames','seq']
   .forEach(id => $(id).onchange = render);
 applyZoom();
 
@@ -925,8 +896,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if parsed.path == "/":
             body = (PAGE
                     .replace("__SCREENS__", json.dumps(SCREENS))
-                    .replace("__BACKGROUNDS__", json.dumps(BACKGROUNDS))
-                    .replace("__THEMES__", json.dumps(THEMES))
                     .replace("__TYPES__", json.dumps(TYPES))).encode()
             return self._send(200, "text/html; charset=utf-8", body)
 

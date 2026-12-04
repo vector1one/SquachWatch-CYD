@@ -60,45 +60,14 @@ bridge. On Windows 7 or older, install the CH340 driver manually:
 
 ## Which build?
 
-Each board has its own environment in `platformio.ini`. The ones the
-web flasher offers:
+Each panel variant has its own environment in `platformio.ini`:
 
 | Environment | Board |
 |---|---|
 | `cyd-fast` | Original 2.8" CYD, ST7789 screen (ESP32-2432S028R), or DIYmalls 2.8" JC2432W328C; display at 80 MHz. The flasher's default for these options. |
 | `cyd` | The same ST7789 boards at the stock display clock. Use it if `cyd-fast` gives you speckles or a white screen. Runtime touch detection selects capacitive touch on the JC2432W328C or resistive touch on the original CYD. |
 | `cyd-ili9341` | Original 2.8" CYD with the older ILI9341 screen. The JC2432W328C uses ST7789 and should use `cyd` or `cyd-fast`. (`cyd-ili9341-fast` exists, but this panel usually can't keep up at 80 MHz.) |
-| `freenove32` | 3.2" resistive, Freenove FNK0103 |
-| `cyd32c` | 3.2" capacitive, ESP32-2432S032C (already runs at 80 MHz) |
-| `cyd35-fast` | 3.5" resistive, ESP32-3248S035R (BETA) |
-| `cyd35c-fast` | 3.5" capacitive, ESP32-3248S035C (BETA) |
-| `awok` | AWOK 2.4", ESP32 Marauder v6.1 |
-| `rlphantom-r` | RL Phantom 2.4", ESP32-2432S024R |
-| `freenove-s3` | Freenove ESP32-S3 2.8", FNK0104 (BETA) |
-| `freenove-s3-40mhz` | The same Freenove 2.8" with the screen at 40 MHz, for a torn picture: untick 80 MHz under Advanced on the flasher |
-| `freenove-s3-35` | Freenove ESP32-S3 3.5", FNK0104N (BETA) |
-| `crowpanel7` | Elecrow CrowPanel Advance 7.0 (BETA) — see below |
-| `nm-cyd-c5` | RockBase NM-CYD-C5, ESP32-C5 (BETA) — see [NM-CYD-C5](NM-CYD-C5.md) |
-| `marauder-v8` | Marauder V8 (justcallmekoko), ESP32-C5 (BETA) |
-| `tdeck-plus` | LilyGo T-Deck Plus (BETA) |
-| `sticks3` | M5Stack StickS3 (BETA) |
-| `cardputer-adv` | M5Stack Cardputer ADV — not the original Cardputer (BETA) |
-| `twatch-s3` | LilyGo T-Watch S3 / S3 Plus (BETA) |
-
-The rest are not on the flasher: `freenove-s3-40` is the Freenove
-ESP32-S3 4.0" (FNK0104S), run on one board so far; `meowkit` is the retail
-MeowKit-S3 (see [MEOWKIT](MEOWKIT.md)); `waveshare-c5-28` is the
-Waveshare ESP32-C5-Touch-LCD-2.8 (see [WAVESHARE-C5-28](WAVESHARE-C5-28.md));
-`cyd-gps`, `cyd-ili9341-gps`, `freenove-s3-gps` and `freenove-s3-35-gps` are
-the GPS builds for a module you wire on (see [PINOUT](PINOUT.md));
-`rlphantom-r-alt` is for the RL Phantom batch that shows a noise band,
-mirrored text and washed-out colours on `rlphantom-r`; `*-crowd`, `*-flood`,
-`twatch-s3-loratx` and the `crowpanel7-*` extras are bench builds,
-`cyd35` is the frozen 3.5" build, and `rlphantom` (the Phantom's
-capacitive build) has never run on a real board. `tab5` is the M5Stack
-Tab5, experimental, and its C6 radio needs our firmware first; see
-[TAB5](TAB5.md). `tab5-paneltest` and `tab5-radiotest` are its bench
-builds.
+| `cyd-gps` / `cyd-ili9341-gps` | Either 2.8" panel with a serial GPS module wired on (not on the flasher; see [PINOUT](PINOUT.md#gps-module-cyd-gps-builds)) |
 
 The DIYmalls JC2432W328C does not need its own environment: `cyd` and
 `cyd-fast` probe for its capacitive I²C touch controller at startup and fall
@@ -123,8 +92,8 @@ pio run -e cyd-fast -t upload
 ```
 
 Always name the environment with `-e`. A bare `pio run` builds the
-default set (`cyd`, `cyd-ili9341`, `awok`), and a bare `pio run -t upload`
-would try to flash all three to your one board.
+default set (`cyd`, `cyd-ili9341`), and a bare `pio run -t upload`
+would try to flash both to your one board.
 
 The first build downloads the toolchain + libraries (~200 MB, takes
 a few minutes). Subsequent builds are quick.
@@ -135,8 +104,7 @@ If asked to select a serial port, pick the one labeled
 
 The serial console on the CYD builds runs at **2,000,000 baud**
 (`pio device monitor -e cyd-fast` picks that up from `platformio.ini`).
-At 115200 it reads as garbage. The AWOK uses 921600, and the ESP32-S3
-and C5 boards 115200.
+At 115200 it reads as garbage.
 
 ## First boot
 
@@ -145,13 +113,12 @@ The CYD will reboot and:
    for a second, then one more dot to check it landed. Boards updating
    from older firmware get a **SKIP** button that keeps the touch they
    had. Walk away and it carries on booting and asks again next time.
-2. Show the **SquachWatch splash** for about three seconds.
+2. Show a plain text **boot screen** with the version for about a second.
 3. On the very first boot, show the **colour check**: the words RED,
    GREEN and BLUE. If they don't match their colours, tap **INVERT**
    and **ORDER** until they do, then **DONE**.
-4. Drop into the **main screen** — Squachy the sasquatch on an animated
-   background, live counters along the top, and the button bar, with a
-   short walkthrough the first time.
+4. Drop into the **home menu**: DETECTIONS, BLE SCAN, WIFI SCAN, SQUAD
+   and SETTINGS, with live counts along the top.
 
 That's it. You're running. Both checks can be redone later from
 SETTINGS: **CALIBRATE TOUCH** and **CHECK COLORS**.
@@ -161,7 +128,7 @@ SETTINGS: **CALIBRATE TOUCH** and **CHECK COLORS**.
 To verify the detector works:
 - Hold the CYD near **any BLE device** with the name `HC-05` or
   `HC-06` (an old BT speaker or a friend's Arduino). The `SKIMMER`
-  counter should fire.
+  alert should fire.
 - Walk past a **Wyze, Hikvision or Axis** camera (`CAMERA`) or a
   **Ring** doorbell (`RING`). It should show up in the LOG.
 - For Flock: walk past a Flock Safety ALPR (if you live in a city
@@ -170,23 +137,6 @@ To verify the detector works:
 
 If a microSD card is inserted (and FAT32-formatted), every detection
 is also written to `squachwatch-<day>.log` on the card.
-
-## Elecrow CrowPanel Advance 7.0 (ESP32-S3, 800×480 RGB)
-
-Its own target, because nothing about it is a CYD:
-
-```sh
-pio run -e crowpanel7
-pio run -e crowpanel7 -t upload
-pio device monitor -b 115200
-```
-
-The console is a real UART through a CH340K (macOS needs WCH's driver);
-there is no native USB. No touch calibration on first boot: the GT911
-reports panel pixels. Power it from a supply that gives two amps -- the
-panel's backlight plus WiFi joining a network browned a unit out on a
-laptop port. See [CrowPanel notes](CROWPANEL7.md) for the pin map, why it
-draws 400×240 doubled, and what has and has not been tested.
 
 ## Troubleshooting
 
@@ -231,17 +181,13 @@ with the crash on it. Those are the things to put in a bug report.
 - **Emulator:** `sim/` runs the firmware's real UI code on a PC and
   writes PNGs, so a screen change doesn't need a flash. See
   [sim/README.md](../sim/README.md); on Windows it runs inside WSL.
-- **The C5 has its own toolchain.** `nm-cyd-c5` uses a different
-  platform (pioarduino, Arduino 3.3) whose installer can break `pio`
-  for every other board. Build it with its own `PLATFORMIO_CORE_DIR`.
-  The same goes for `marauder-v8` and `tab5`.
 - **One `pio run` at a time.** Two builds running at once can wipe
   each other's `.pio/build` folders.
 
 ## Next steps
 
-- **Customize the matrix rain glyphs**: edit the `GLYPHS[]` string in
-  `drawDigitalRain()` in `src/theme.cpp`. Add your own character set.
+- **Change the accent colour**: the palette is in `src/theme.cpp`
+  (`applyPalette`); every screen draws from it.
 - **How long a sighting stays live**: `STALE_MS` (60 seconds) in
   `include/detection.h`. Some Flock cameras only probe every 30+
   seconds, so don't drop it much lower.
@@ -251,10 +197,3 @@ with the crash on it. Those are the things to put in a bug report.
   [DETECTIONS.md](DETECTIONS.md)). Run `make -C test` — it checks for
   duplicate prefixes and labels too long for the screen — then
   re-flash.
-- **Port to another board**: add an `[env:yourboard]` to
-  `platformio.ini` with its own display header
-  (`include/yourboard_user_setup.h`, pulled in with `-include`) and a
-  `-D` flag for anything board-specific; touch, backlight and pin
-  differences live in `#if` blocks keyed on that flag. After editing
-  any `*_user_setup.h`, delete `.pio/build/<env>/lib*/TFT_eSPI` before
-  building, or the board keeps the old display settings.

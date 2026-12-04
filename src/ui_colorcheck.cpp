@@ -2,7 +2,6 @@
 #include "ui_colorcheck.h"
 #include "theme.h"
 #include "settings.h"
-#include "squachy.h"
 #include <Arduino.h>
 
 // Pure RGB565 primaries, deliberately NOT Theme::RED/GREEN (those are
@@ -72,7 +71,6 @@ void uiColorCheckTick(TFT_eSPI& t, uint32_t now) {
     // left null) -- his normal speech bubble caps at 2 short lines,
     // too little room for this caption, so it's drawn as its own
     // wrapped block below him instead, with a real line budget.
-    if (squachyScale > 0.0f) Squachy::drawWaving(t, w / 2, squachyBaseY, now, squachyScale, nullptr);
 
     Theme::bodyFontOn(t);
     t.setTextWrap(false);
