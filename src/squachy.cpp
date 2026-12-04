@@ -338,27 +338,10 @@ static const char* const ONBOARD_LINES[] = {
     "SquachWatch listens for surveillance nearby -- cameras, plate readers, trackers like AirTags.",
     "No magic. Just WiFi and Bluetooth, matching known hardware as it passes by.",
     "All zeroes down there means nothing's around. It flips to a big flashing ALERT the second something matches.",
-#if defined(STICKS3)
-    "Down there: SCAN rescans, LOG shows history, FOB is keychain mode.",
-    "Just want the data? Settings > TERMINAL MODE swaps me for a dashboard. No hard feelings.",
-#else
     "Down there: SCAN rescans, LOG shows history, MODE switches how this looks.",
     "MODE once: a desk clock. Twice: TERMINAL MODE, all data, no me. Three times and I'm back.",
-#endif
-#if defined(STICKS3)
-    "Front button steps, hold it to pick. Side button goes back, hold it to go home.",
-#elif defined(CARDPUTER_ADV)
-    "Arrows step, ENTER picks, ESC goes back. Hold ESC to go home from anywhere.",
-#elif defined(AWOK)
-    "Up top left: Settings. The far left/right edges of the screen swap backgrounds, one swap per tap.",
-#else
     "Up top: left icon is Settings, right one rotates. Far left/right edges of the screen swap backgrounds.",
-#endif
-#if defined(SQW_SMALL)
-    "Knock on the case to pet me. Shake me and I go flying.",
-#else
     "Tap me for a pet, hold me for a beat longer, or stroke me. Hold then drag to carry me.",
-#endif
     "That's everything. Stay squachy.",
 };
 static const uint8_t  ONBOARD_N        = sizeof(ONBOARD_LINES) / sizeof(ONBOARD_LINES[0]);
@@ -1548,13 +1531,6 @@ static void ensurePrefsLoaded() {
     s_petUnlocked        = s_petPrefs.getBool("petUnlk", false);
     s_petAnnounced       = s_petPrefs.getBool("petSeen", false);
     s_clippyUnlocked     = s_petPrefs.getBool("clippy", false);
-#if defined(SQW_SMALL)
-    // No secret unlock on the small boards: opening Settings five times is
-    // ordinary use on two buttons, and he turned up uninvited. He is simply
-    // one of the choices on the PET row, which starts at OFF. Not saved, so
-    // nothing changes for this board under any other build.
-    s_clippyUnlocked     = true;
-#endif
     s_toasterUnlocked    = s_petPrefs.getBool("toaster", false);
     s_ballUnlocked       = s_petPrefs.getBool("ball", false);
     s_meatyUnlocked    = s_petPrefs.getBool("meaty", false);
@@ -1575,14 +1551,8 @@ static void ensurePrefsLoaded() {
     // see it, not to go and find a switch.
     // "petSel" is the one to read; a board from before there were two
     // companions has only the old on/off bool, which becomes SHAGGY or OFF.
-#if defined(SQW_SMALL)
-    // The small boards start with no pet: a second animal on a 240x135
-    // screen is clutter until somebody asks for it in Settings > PET.
-    s_petSel             = s_petPrefs.getUChar("petSel", 0u);
-#else
     s_petSel             = s_petPrefs.getUChar("petSel",
                                s_petPrefs.getBool("petOn", true) ? (uint8_t)PetId::SHAGGY : 0u);
-#endif
     if (s_petSel >= (uint8_t)PetId::COUNT) s_petSel = (uint8_t)PetId::SHAGGY;
     s_wolfPeltUnlocked   = s_petPrefs.getBool("wolfPelt", false);
     s_chromeWingUnlocked = s_petPrefs.getBool("chromeWing", false);
@@ -2809,11 +2779,7 @@ static bool petOutNow() {
 
 // The small boards never put a newly earned pet out by themselves: the
 // toast says where to find him, and Settings > PET puts him out.
-#if defined(SQW_SMALL)
-static constexpr bool kSmallBoard = true;
-#else
 static constexpr bool kSmallBoard = false;
-#endif
 
 bool mothmanUnlocked() { ensurePrefsLoaded(); return s_mothmanUnlocked; }
 

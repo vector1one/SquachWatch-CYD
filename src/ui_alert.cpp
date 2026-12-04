@@ -11,7 +11,6 @@
 #include "signatures.h"
 #include "detection.h"
 #include "ignore_list.h"
-#include "tag_ring.h"
 #include "trail.h"
 #include "places.h"
 #include "regulars.h"
@@ -182,7 +181,7 @@ static bool hitSlot(int x, int y, int w, int h, int i) {
     return inRect(x, y, bx, by, bw, bh, 2);
 }
 
-static bool ringShown() { return TagRing::canRing(s_last.type); }
+static bool ringShown() { return false; }
 bool uiAlertRingShown() { return ringShown(); }
 bool uiAlertHitRing(int x, int y, int w, int h)     { return ringShown() && hitSlot(x, y, w, h, 0); }
 // HUNT lives in slot 3 on a tracker's card opened by hand (slot 1 is RING).
@@ -637,7 +636,7 @@ static void drawButtons(TFT_eSPI& t, const Lay& L, uint16_t typeCol) {
 // anything that is not a tracker (phones and cameras have no owner state).
 static void ownerRowText(char* out, size_t n) {
     out[0] = 0;
-    if (!TagRing::canRing(s_last.type) && s_last.type != DetectionType::AIRTAG && s_last.type != DetectionType::SAMSUNG_TAG &&
+    if (s_last.type != DetectionType::AIRTAG && s_last.type != DetectionType::SAMSUNG_TAG &&
         s_last.type != DetectionType::GOOGLE_TAG && s_last.type != DetectionType::TILE) return;
     if (s_last.owner == OWNER_AWAY) {
         const uint16_t mins = (uint16_t)((uint16_t)(millis() / 60000u) - s_last.ownerMin);

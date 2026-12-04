@@ -456,9 +456,6 @@ static void gripMove(Grip& g, int x, int y, uint32_t now) {
 // no finger to measure, so a hold let go tosses him up and to one side.
 static uint8_t gripLetGo(const Grip& g, uint32_t now, float& vx, float& vy) {
     if (!g.moved && now - g.grabAt < 450) return 0;
-#if defined(SQW_SMALL)
-    if (!g.moved) { vx = random(0, 2) ? 0.5f : -0.5f; vy = -1.0f; return 1; }
-#endif
     if (!g.moved) return 3;
     if (now - g.gT < 120 && g.gvX * g.gvX + g.gvY * g.gvY > CLIP_MIN_V * CLIP_MIN_V) { vx = g.gvX; vy = g.gvY; return 1; }
     vx = vy = 0;
@@ -569,12 +566,7 @@ static bool clipTalking() { return s_cLine && s_cShownMs < CLIP_TALK_MS; }
 // each other, so C1iPPY's waits while Squachy's is up. His time only runs
 // while it shows, so the line still gets all of it, just later.
 static bool clipMayShow() {
-#if defined(SQW_SMALL)
-    // Not just his bubble: a pat or a toss still playing out counts too.
-    return !Squachy::reacting();
-#else
     return true;
-#endif
 }
 
 static void clipSay(const char* line, uint32_t now, bool caught) {

@@ -1,7 +1,6 @@
 // SquachWatch-CYD — persisted user settings implementation
 #include "settings.h"
 #include "alert_skin.h"   // which alert card skins this board carries
-#include "lora_myname.h"
 #include <stdio.h>
 #include <strings.h>
 #include <string.h>
@@ -19,9 +18,6 @@ static uint8_t     s_mascotTempo  = 70;    // TEMPO: percent on his durations
 static bool        s_inverted   = false;
 static bool        s_rgbSwapped = false;
 static bool        s_colorChecked = false;
-#if defined(TAB5)
-static bool        s_tab5Flip = false, s_tab5Checked = false;
-#endif
 #if SQUACH_MESH
 // Declared with the other flags: load() reads them long before the accessors
 // below are defined.
@@ -43,11 +39,7 @@ static bool        s_pocketNoteShown = false;
 // And on the T-Deck: a keyboard under the screen has exactly one way up.
 // And on the Tab5 for now: the blit turns the frame landscape and has no
 // portrait mapping yet (tab5_board.h).
-#if defined(TWATCH_S3) || defined(CROWPANEL7) || defined(TDECK_PLUS) || defined(TAB5) || defined(MEOWKIT)
-static const bool DEFAULT_ROTATION_LOCK = true;
-#else
 static const bool DEFAULT_ROTATION_LOCK = false;
-#endif
 static bool        s_rotationLocked = DEFAULT_ROTATION_LOCK;
 static bool        s_aura = true;
 static bool        s_detXp = true;
@@ -56,11 +48,7 @@ static bool        s_seasonal = true;     // SEASONAL: AUTO (the December look) 
 static uint16_t    s_seasonAsk = 0;       // the year the HOLIDAY MODE card last asked
 // The alert card's window. A skin the S3 boards can afford in glass; the
 // ESP32 boards get System 7, which costs nothing to read back.
-#if defined(SQW_S3)
-static const uint8_t DEFAULT_ALERT_SKIN = 4;   // GLASS
-#else
 static const uint8_t DEFAULT_ALERT_SKIN = 3;   // SYSTEM 7
-#endif
 static uint8_t     s_alertSkin = DEFAULT_ALERT_SKIN;
 static bool       s_alertAnimate = true;
 static bool        s_alertSunset = true;
@@ -75,17 +63,7 @@ static uint8_t     s_deskCrowd     = 1;       // the desk's own HOW MANY
 static bool        s_deskFullVisit = false;   // one visitor: the whole visit, not a chat
 // The screen's starting rotation: landscape on every CYD; the watch reads
 // one step round from that with its crown on the right (LilyGo's default).
-#if defined(TWATCH_S3)
-static const uint8_t DEFAULT_ROTATION = 2;
-#elif defined(MEOWKIT)
-// Landscape with the joystick on the left is rotation 3 on this panel (the
-// maker's own firmware runs it there).
-static const uint8_t DEFAULT_ROTATION = 3;
-#elif defined(CROWPANEL7) || defined(TAB5)
-static const uint8_t DEFAULT_ROTATION = 0;   // the panel is landscape as wired (the Tab5: as blitted)
-#else
 static const uint8_t DEFAULT_ROTATION = 1;
-#endif
 static uint8_t     s_rotation = DEFAULT_ROTATION;
 // OFF / 5 / 10. Stored as the number itself rather than an index, so the
 // value in NVS still means something if the choices ever change.
@@ -105,11 +83,7 @@ static bool        s_clock24Hour   = false;
 // What a board starts on before anyone touches FONTS. The Tab5's picks from
 // its size lab (2026-10-20): button labels a step bigger and the counter
 // tiles a step smaller on its 5" glass, everything else as built.
-#if defined(TAB5)
-static const uint8_t FONT_DEFAULT[(int)FontKind::COUNT] = { 2, 2, 3, 2, 1, 2 };
-#else
 static const uint8_t FONT_DEFAULT[(int)FontKind::COUNT] = { 2, 2, 2, 2, 2, 2 };
-#endif
 static uint8_t     s_fontStep[(int)FontKind::COUNT] = { FONT_DEFAULT[0], FONT_DEFAULT[1], FONT_DEFAULT[2], FONT_DEFAULT[3], FONT_DEFAULT[4], FONT_DEFAULT[5] };
 static uint8_t     s_fontFace[(int)FontKind::COUNT] = { 0, 0, 0, 0, 0, 0 };
 static const char* const FONT_KEYS[(int)FontKind::COUNT] = { "fntMenu", "fntText", "fntBtn", "fntBub", "fntXp", "fntPet" };
@@ -165,27 +139,10 @@ static const uint8_t  CPU_MHZ_N         = sizeof(CPU_MHZ) / sizeof(CPU_MHZ[0]);
 // On by default on the watch: a screen timeout is what makes a watch a
 // watch, and the rest of the saver's rows stay at their stock values until
 // someone changes them.
-#if defined(TWATCH_S3)
-static const bool DEFAULT_POWER_SAVER = true;
-#elif defined(STICKS3)
-// The StickS3 is a keychain on a small cell: a screen and a scan left on
-// all day is not a fob. On by default, with a minute before the screen goes
-// dark, and a shake brings it back (see shake.cpp).
-static const bool DEFAULT_POWER_SAVER = true;
-#else
 static const bool DEFAULT_POWER_SAVER = false;
-#endif
-#if defined(STICKS3)
-static const uint8_t DEFAULT_SCR_TIMEOUT_IX = 3;   // 60 s
-static const uint8_t DEFAULT_DIM_LEVEL      = 0;   // dark: the backlight is the fob's biggest draw
-#else
 static const uint8_t DEFAULT_SCR_TIMEOUT_IX = 2;   // 30 s
 static const uint8_t DEFAULT_DIM_LEVEL      = 16;  // ~6%, dim but not off
-#endif
 static bool     s_powerSaver   = DEFAULT_POWER_SAVER;
-#if SQW_WIFI_5G
-static bool     s_wifi5        = true;
-#endif
 static uint8_t  s_scrTimeoutIx = DEFAULT_SCR_TIMEOUT_IX;
 static uint8_t  s_dimLevel     = DEFAULT_DIM_LEVEL;
 static uint8_t  s_idleFpsIx    = 2;    // 12 fps
@@ -193,13 +150,8 @@ static uint8_t  s_idleAfterIx  = 1;    // 10 s
 static uint8_t  s_cpuIx        = 0;    // 240 MHz, the stock clock
 static const uint8_t  BLE_LISTEN[]   = { 25, 50, 75 };
 static const uint16_t IDLE_CPU[]     = { 80, 160, 240 };
-#if defined(TWATCH_S3)
-static const uint8_t  BLE_LISTEN_DEFAULT = 0;   // 25%
-static const uint8_t  IDLE_CPU_DEFAULT   = 0;   // 80 MHz asleep
-#else
 static const uint8_t  BLE_LISTEN_DEFAULT = 2;   // 75%, as always
 static const uint8_t  IDLE_CPU_DEFAULT   = 2;   // no change asleep
-#endif
 static uint8_t  s_bleIx        = BLE_LISTEN_DEFAULT;
 static uint8_t  s_idleCpuIx    = IDLE_CPU_DEFAULT;
 static bool     s_wakeOnAlert  = true;
@@ -218,14 +170,7 @@ static uint8_t  s_buzzMode     = 2;    // 0 OFF, 1 HIGH, 2 MED, 3 LOW; MED by de
 // WiFi five of thirty. Watch only; the CYDs never read it.
 static const char* const RADIO_DUTY_NAMES[] = { "ALWAYS", "5/30", "10/60", "BLE+5/30" };
 static const uint8_t     RADIO_DUTY_N       = 4;
-#if defined(TWATCH_S3)
-// BLE+5/30: Bluetooth listens all the time, WiFi rests 25 s in every 30.
-// Trackers walking past are the catches that cannot wait; WiFi is the
-// radio that costs the most to keep on.
-static const uint8_t RADIO_DUTY_DEFAULT = 3;
-#else
 static const uint8_t RADIO_DUTY_DEFAULT = 1;
-#endif
 static uint8_t  s_radioDutyIx  = RADIO_DUTY_DEFAULT;
 
 // ---- buzzer --------------------------------------------------------------
@@ -235,32 +180,6 @@ static bool     s_buzzer       = false;
 // The speaker (sound.h): off until somebody finds the row, MED when they do.
 static uint8_t  s_soundMode    = 0;    // 0 OFF, 1 ALERTS, 2 ALL
 static uint8_t  s_soundVol     = 25;   // percent: the speaker is loud, so it starts low
-
-// ---- LoRa -----------------------------------------------------------------
-// SURVEY by default: the detector posture, everything in the band. FOCUS is
-// the sysop's, set from the LORA screen or the console.
-static uint8_t  s_loraMode     = 2;
-static uint8_t  s_loraFocus    = 0;
-static uint8_t  s_loraRegion   = 0;   // AUTO
-static uint8_t  s_loraListen   = 3;   // BOTH
-static uint8_t  s_loraTx       = 0;   // LORA TX: 0 off, else dBm
-// The online lookups, all four OFF. See Settings::loraLookups() for why the
-// default is the opposite of the update check's.
-static bool     s_loraLookups  = false;
-static bool     s_loraLkCall   = false;
-static bool     s_loraLkOgn    = false;
-static bool     s_loraLkFeed   = false;
-// The LORA SETTINGS page's: the name on the air, the NodeInfo switch, and how
-// detection behaves around the LoRa pages. See settings.h.
-static char     s_loraName[Lora::MyName::NAME_LEN + 1]   = { 0 };
-static char     s_loraShort[Lora::MyName::SHORT_LEN + 1] = { 0 };
-static bool     s_loraAnnounce = true;
-static uint8_t  s_loraDetect   = 0;   // ON
-static bool     s_loraAlerts   = true;
-static uint8_t  s_loraHops     = 3;
-static bool     s_loraMsgSnd   = true;
-static char     s_loraMtPre[16] = { 0 };   // "" = LongFast
-static char     s_loraTxCh[2][24] = { { 0 }, { 0 } };   // [0] Meshtastic, [1] MeshCore; "" = default
 
 // ---- status light --------------------------------------------------------
 static bool    s_lightOn     = true;
@@ -308,14 +227,7 @@ const char* backgroundName(Background b) {
 // the rest of the firmware never has to ask twice: one call tells it both
 // whether the feature is on and what to do.
 bool     powerSaver()       { return s_powerSaver; }
-#if defined(TWATCH_S3)
-// On the watch the screen times out POWER SAVER or not: a screen left on is
-// never what a wrist wants. The two exceptions are the cable (main.cpp
-// keeps it lit on USB) and NEVER, kept as the deliberate override.
-uint16_t screenTimeoutSec() { return SCREEN_TIMEOUTS[s_scrTimeoutIx]; }
-#else
 uint16_t screenTimeoutSec() { return s_powerSaver ? SCREEN_TIMEOUTS[s_scrTimeoutIx] : 0; }
-#endif
 uint8_t  dimLevel()         { return s_dimLevel; }
 uint8_t  idleFps()          { return s_powerSaver ? IDLE_FPS[s_idleFpsIx] : 0; }
 uint16_t idleAfterSec()     { return IDLE_AFTER[s_idleAfterIx]; }
@@ -354,10 +266,6 @@ void cycleIdleCpu() {
     s_prefs.putUChar("idleCpu", s_idleCpuIx);
 }
 
-#if SQW_WIFI_5G
-bool wifi5()           { return s_wifi5; }
-void setWifi5(bool on) { s_wifi5 = on; s_prefs.putBool("wifi5", on); }
-#endif
 void togglePowerSaver() {
     s_powerSaver = !s_powerSaver;
     s_prefs.putBool("pwrOn", s_powerSaver);
@@ -459,117 +367,6 @@ void adjustSoundVolume(int8_t delta) {
     s_soundVol = (uint8_t)v;
     s_prefs.putUChar("sndLvl", s_soundVol);
 }
-uint8_t loraMode()  { return s_loraMode; }
-void cycleLoraMode() { s_loraMode = (uint8_t)((s_loraMode + 1) % 3); s_prefs.putUChar("loraMode", s_loraMode); }
-uint8_t loraListen() { return s_loraListen; }
-// BOTH, MESHTASTIC, MESHCORE, LORAWAN, OFF, and round. 0-3 are a bit each
-// for the two meshes, which the LORA page reads as such; 4 is neither of
-// them: the radio parked on LoRaWAN's downlink channel, where the meshes are
-// not heard and the LORAWAN detection is.
-void cycleLoraListen() {
-    static const uint8_t NEXT[5] = { 3, 2, 4, 1, 0 };
-    s_loraListen = NEXT[s_loraListen <= 4 ? s_loraListen : 0];
-    s_prefs.putUChar("loraLstn", s_loraListen);
-}
-void setLoraListen(uint8_t v) { s_loraListen = v > 4 ? 3 : v; s_prefs.putUChar("loraLstn", s_loraListen); }
-const char* loraListenName() {
-    static const char* const N[5] = { "OFF", "MESHTASTIC", "MESHCORE", "BOTH", "LORAWAN" };
-    return N[s_loraListen <= 4 ? s_loraListen : 3];
-}
-uint8_t loraTxDbm() { return s_loraTx; }
-void cycleLoraTx() {
-    s_loraTx = s_loraTx == 0 ? 10 : s_loraTx == 10 ? 20 : s_loraTx == 20 ? 22 : 0;
-    s_prefs.putUChar("loraTx", s_loraTx);
-}
-const char* loraTxName() { return s_loraTx == 0 ? "OFF" : s_loraTx == 10 ? "10 dBm" : s_loraTx == 20 ? "20 dBm" : "22 dBm"; }
-uint8_t loraRegion() { return s_loraRegion; }
-void setLoraRegion(uint8_t r) { s_loraRegion = r > 3 ? 0 : r; s_prefs.putUChar("loraRgn", s_loraRegion); }   // 0 AUTO, 1 EU, 2 US, 3 AU
-uint8_t loraFocus() { return s_loraFocus; }
-void setLoraFocus(uint8_t ix) { s_loraFocus = ix; s_prefs.putUChar("loraFocus", ix); }
-// Keys: 8, 9, 9 and 9 characters, inside NVS's limit of 15, and none of them is
-// a prefix of "loraChans" -- which matters, because that entry holds the whole
-// channel list and is the one thing in this namespace that must not be
-// shadowed by a near-miss key.
-bool loraLookups()       { return s_loraLookups; }
-void toggleLoraLookups() { s_loraLookups = !s_loraLookups; s_prefs.putBool("loraLkup", s_loraLookups); }
-bool loraLookupCall()       { return s_loraLkCall; }
-void toggleLoraLookupCall() { s_loraLkCall = !s_loraLkCall; s_prefs.putBool("loraLkCal", s_loraLkCall); }
-bool loraLookupOgn()       { return s_loraLkOgn; }
-void toggleLoraLookupOgn() { s_loraLkOgn = !s_loraLkOgn; s_prefs.putBool("loraLkOgn", s_loraLkOgn); }
-bool loraLookupFeed()       { return s_loraLkFeed; }
-void toggleLoraLookupFeed() { s_loraLkFeed = !s_loraLkFeed; s_prefs.putBool("loraLkMcF", s_loraLkFeed); }
-
-// Keys 8, 9, 8, 7 and 8 characters; none begins "loraChans". An empty name
-// removes its key rather than storing "": the default is the absence.
-const char* loraName() { return s_loraName; }
-void setLoraName(const char* n) {
-    snprintf(s_loraName, sizeof s_loraName, "%s", n ? n : "");
-    Lora::MyName::clean(s_loraName, Lora::MyName::NAME_LEN);
-    if (s_loraName[0]) s_prefs.putString("loraName", s_loraName);
-    else               s_prefs.remove("loraName");
-}
-const char* loraShortName() { return s_loraShort; }
-void setLoraShortName(const char* n) {
-    snprintf(s_loraShort, sizeof s_loraShort, "%s", n ? n : "");
-    Lora::MyName::clean(s_loraShort, Lora::MyName::SHORT_LEN);
-    if (s_loraShort[0]) s_prefs.putString("loraShort", s_loraShort);
-    else                s_prefs.remove("loraShort");
-}
-bool loraAnnounce()       { return s_loraAnnounce; }
-void toggleLoraAnnounce() { s_loraAnnounce = !s_loraAnnounce; s_prefs.putBool("loraAnnc", s_loraAnnounce); }
-uint8_t loraDetect() { return s_loraDetect; }
-void cycleLoraDetect() { s_loraDetect = (uint8_t)((s_loraDetect + 1) % 3); s_prefs.putUChar("loraDet", s_loraDetect); }
-const char* loraDetectName() {
-    static const char* const N[3] = { "ON", "OFF ON LORA PAGE", "OFF" };
-    return N[s_loraDetect < 3 ? s_loraDetect : 0];
-}
-bool loraAlerts()       { return s_loraAlerts; }
-void toggleLoraAlerts() { s_loraAlerts = !s_loraAlerts; s_prefs.putBool("loraAlrt", s_loraAlerts); }
-uint8_t loraHops() { return s_loraHops; }
-void cycleLoraHops() { s_loraHops = (uint8_t)(s_loraHops >= 7 ? 1 : s_loraHops + 1); s_prefs.putUChar("loraHops", s_loraHops); }
-bool loraMsgSound()       { return s_loraMsgSnd; }
-void toggleLoraMsgSound() { s_loraMsgSnd = !s_loraMsgSnd; s_prefs.putBool("loraMsgSnd", s_loraMsgSnd); }
-const char* loraMtPreset() { return s_loraMtPre; }
-void setLoraMtPreset(const char* name) {
-    snprintf(s_loraMtPre, sizeof s_loraMtPre, "%s", name ? name : "");
-    // LongFast is the default, and the default is the absence of the key.
-    if (s_loraMtPre[0] && strcasecmp(s_loraMtPre, "LongFast") != 0) s_prefs.putString("loraMtPre", s_loraMtPre);
-    else { s_loraMtPre[0] = '\0'; s_prefs.remove("loraMtPre"); }
-}
-
-// Keys 10 characters each, and neither begins "loraChans".
-const char* loraTxChan(bool meshcore) { return s_loraTxCh[meshcore ? 1 : 0]; }
-void setLoraTxChan(bool meshcore, const char* name) {
-    char* s = s_loraTxCh[meshcore ? 1 : 0];
-    snprintf(s, sizeof s_loraTxCh[0], "%s", name ? name : "");
-    const char* key = meshcore ? "loraTxChMc" : "loraTxChMt";
-    if (s[0]) s_prefs.putString(key, s);
-    else      s_prefs.remove(key);
-}
-
-// The channel list. Bytes in, bytes out: the store does not know or care what
-// a MeshCore hashtag is, which is why this pair takes a blob and the record
-// format lives with the decoders that write it.
-size_t loraChannels(uint8_t* out, size_t cap) {
-    if (!out || !cap) return 0;
-    // getBytesLength on a missing key is 0, which is exactly the empty list --
-    // no separate "has this ever been written" flag needed.
-    size_t len = s_prefs.getBytesLength("loraChans");
-    if (!len) return 0;
-    if (len > cap) len = cap;
-    return s_prefs.getBytes("loraChans", out, len);
-}
-
-bool setLoraChannels(const uint8_t* rec, size_t n) {
-    // Preferences::putBytes returns early on a zero-length value without
-    // touching NVS, so writing an empty list would be a silent no-op and the
-    // old blob would survive to be restored at the next boot. That exact bug
-    // shipped in v1.5.6 through v1.5.19 in IgnoreList::save(); emptying the list has
-    // to remove the key instead.
-    if (!rec || !n) { s_prefs.remove("loraChans"); return true; }
-    return s_prefs.putBytes("loraChans", rec, n) == n;
-}
-
 // ---- easter-egg hunt progress ----------------------------------------
 // Packed into one NVS entry rather than one each: the store has a few
 // hundred entries free and this is not where they should go.
@@ -605,10 +402,6 @@ void load() {
     s_inverted   = s_prefs.getBool("inv", false);
     s_rgbSwapped = s_prefs.getBool("rgbswap", false);
     s_colorChecked = s_prefs.getBool("colorchk", false);
-#if defined(TAB5)
-    s_tab5Flip    = s_prefs.getBool("t5flip", false);
-    s_tab5Checked = s_prefs.getBool("t5chk", false);
-#endif
     // 120 and 70: chosen by eye on two boards the day the frame rate doubled
     // (2026-09-20), against 62 and 100, and kept.
     s_mascotPace   = (uint16_t)s_prefs.getUInt("pace", 120);
@@ -657,9 +450,6 @@ void load() {
     s_alertSunset    = s_prefs.getBool("asunset", true);
     s_rotation = s_prefs.getUChar("rot", DEFAULT_ROTATION);
     if (s_rotation > 3) s_rotation = DEFAULT_ROTATION;
-#if defined(TDECK_PLUS) || defined(MEOWKIT)
-    s_rotation = DEFAULT_ROTATION;   // landscape: the one way the T-Deck (keyboard down) and the MeowKit (controls either side) are held
-#endif
     s_backgroundLocked = s_prefs.getBool("bglock", false);
     s_deskBg = s_prefs.getUChar("deskBg", 255);
     s_clockFont     = s_prefs.getUChar("clkfont", 0);
@@ -698,20 +488,6 @@ void load() {
     // fresh device shows, and the two look nothing alike.
     if (s_background == Background::TUNNEL) s_background = Background::SYNTHWAVE;
     s_powerSaver   = s_prefs.getBool("pwrOn", DEFAULT_POWER_SAVER);
-#if SQW_WIFI_5G
-    s_wifi5        = s_prefs.getBool("wifi5", true);
-#endif
-#if defined(TWATCH_S3)
-    // Once per watch: POWER SAVER on. The default only reaches a watch that
-    // never saved the switch, and every watch that went through the bench
-    // builds had it saved OFF -- the radios then never rested and a night on
-    // the wrist lasted 2.2 hours. After this one pass, OFF sticks as usual.
-    if (!s_prefs.getBool("pwrWatch1", false)) {
-        s_powerSaver = true;
-        s_prefs.putBool("pwrOn", true);
-        s_prefs.putBool("pwrWatch1", true);
-    }
-#endif
     s_scrTimeoutIx = s_prefs.getUChar("pwrScrnT", DEFAULT_SCR_TIMEOUT_IX);
     s_dimLevel     = s_prefs.getUChar("pwrDim", DEFAULT_DIM_LEVEL);
     s_idleFpsIx    = s_prefs.getUChar("pwrFps", 2);
@@ -741,37 +517,6 @@ void load() {
     if (s_soundMode > 2) s_soundMode = 0;
     s_soundVol     = s_prefs.getUChar("sndLvl", 25);
     if (s_soundVol > 100) s_soundVol = 25;
-    s_loraMode     = s_prefs.getUChar("loraMode", 2);
-    if (s_loraMode > 2) s_loraMode = 2;
-    s_loraFocus    = s_prefs.getUChar("loraFocus", 0);
-    s_loraRegion   = s_prefs.getUChar("loraRgn", 0);
-    s_loraListen   = s_prefs.getUChar("loraLstn", 3);
-    if (s_loraListen > 4) s_loraListen = 3;
-    s_loraTx = s_prefs.getUChar("loraTx", 0);
-    if (s_loraTx != 10 && s_loraTx != 20 && s_loraTx != 22) s_loraTx = 0;   // 22 came with #138 and was lost at every restart
-    if (s_loraRegion > 3) s_loraRegion = 0;
-    // False, every time, unless somebody has said otherwise on this board.
-    s_loraLookups  = s_prefs.getBool("loraLkup", false);
-    s_loraLkCall   = s_prefs.getBool("loraLkCal", false);
-    s_loraLkOgn    = s_prefs.getBool("loraLkOgn", false);
-    s_loraLkFeed   = s_prefs.getBool("loraLkMcF", false);
-    s_loraName[0] = s_loraShort[0] = '\0';
-    if (s_prefs.isKey("loraName"))  s_prefs.getString("loraName", s_loraName, sizeof s_loraName);
-    if (s_prefs.isKey("loraShort")) s_prefs.getString("loraShort", s_loraShort, sizeof s_loraShort);
-    Lora::MyName::clean(s_loraName, Lora::MyName::NAME_LEN);
-    Lora::MyName::clean(s_loraShort, Lora::MyName::SHORT_LEN);
-    s_loraAnnounce = s_prefs.getBool("loraAnnc", true);
-    s_loraDetect   = s_prefs.getUChar("loraDet", 0);
-    if (s_loraDetect > 2) s_loraDetect = 0;
-    s_loraAlerts   = s_prefs.getBool("loraAlrt", true);
-    s_loraHops     = s_prefs.getUChar("loraHops", 3);
-    if (s_loraHops < 1 || s_loraHops > 7) s_loraHops = 3;
-    s_loraMsgSnd   = s_prefs.getBool("loraMsgSnd", true);
-    s_loraMtPre[0] = '\0';
-    if (s_prefs.isKey("loraMtPre")) s_prefs.getString("loraMtPre", s_loraMtPre, sizeof s_loraMtPre);
-    s_loraTxCh[0][0] = s_loraTxCh[1][0] = '\0';
-    if (s_prefs.isKey("loraTxChMt")) s_prefs.getString("loraTxChMt", s_loraTxCh[0], sizeof s_loraTxCh[0]);
-    if (s_prefs.isKey("loraTxChMc")) s_prefs.getString("loraTxChMc", s_loraTxCh[1], sizeof s_loraTxCh[1]);
     s_lightOn      = s_prefs.getBool("ltOn", true);
     s_lightAlerts  = s_prefs.getBool("ltAlert", true);
     s_lightMsgs    = s_prefs.getBool("ltMsg", true);
@@ -968,17 +713,6 @@ void markColorChecked() {
     s_colorChecked = true;
     s_prefs.putBool("colorchk", true);
 }
-
-#if defined(TAB5)
-bool tab5Flip() { return s_tab5Flip; }
-void setTab5Flip(bool on) { s_tab5Flip = on; s_prefs.putBool("t5flip", on); }
-bool tab5Checked() { return s_tab5Checked; }
-void markTab5Checked() { s_tab5Checked = true; s_prefs.putBool("t5chk", true); }
-void resetTab5Check() {
-    s_tab5Checked = false; s_prefs.putBool("t5chk", false);
-    s_tab5Flip = false;    s_prefs.putBool("t5flip", false);
-}
-#endif
 
 bool infoPrimerShown() { return s_infoPrimerShown; }
 
@@ -1184,17 +918,9 @@ Confidence minConfidence() { return s_minConf; }
 // On the watch, POWER SAVER holds AUTO SNOOZE at five at most. Every alert
 // lights the screen and buzzes, and a night of two Ring cameras coming back
 // every two and a half minutes was about ninety of them: most of a battery.
-#if defined(TWATCH_S3)
-static bool autoQuietForced() { return s_powerSaver && (s_autoQuiet == 0 || s_autoQuiet > 5); }
-uint8_t autoQuietAfter() { return autoQuietForced() ? 5 : s_autoQuiet; }
-#else
 uint8_t autoQuietAfter() { return s_autoQuiet; }
-#endif
 
 const char* autoQuietLabel() {
-#if defined(TWATCH_S3)
-    if (autoQuietForced()) return "SAVER 5";
-#endif
     switch (s_autoQuiet) {
         case 5:  return "AFTER 5";
         case 10: return "AFTER 10";

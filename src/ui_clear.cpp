@@ -1,8 +1,5 @@
 // SquachWatch-CYD — clear (idle) screen implementation
 #include "ui_clear.h"
-#if SQUACH_LORA && defined(TDECK_PLUS)
-#include "ui_lorachat.h"   // the LORA n NEW pill: the tiles drop under it while it is up
-#endif
 #include "clock.h"      // the watch's corner clock
 #include "encounters.h" // random encounters on the main screen
 #include "pet.h"        // ZOOMIES, and the Kaiju's Mothman
@@ -27,7 +24,6 @@
 #include "my_alerts.h"     // MY ALERTS takes the twelfth counter while its list is in use
 #include "emote_script.h"
 #include <esp_system.h>
-#include "crowd_bench.h"
 #if defined(CYD_GPS)
 #include "gnss.h"       // the GPS label in the top bar
 #if defined(CYD_GPS)
@@ -2185,29 +2181,6 @@ static void drawBatteryGauge(TFT_eSPI& t, uint32_t now) {
     if (DrawBand::has(oy, oy + (21 * h2 >> 1))) drawLavaLamp(t, now, pct, chg);
 }
 
-#if defined(TWATCH_S3)
-void twatchGpsBadge(TFT_eSPI& t);   // main.cpp: the GPS counter, top centre, while the GPS is on
-#endif
-#if SQUACH_LORA && (defined(TWATCH_S3) || defined(TDECK_PLUS))
-void twatchLoraBadge(TFT_eSPI& t);  // main.cpp: LORA n NEW, under it, while chats are unread
-#endif
-#if defined(TWATCH_S3)
-static int16_t drawCornerClock(TFT_eSPI& t, int w) {
-    if (!Clock::trusted()) return -1;
-    char tm[8];
-    Clock::formatTime(tm, sizeof tm, !Settings::clock24Hour());
-    t.setTextSize(2);
-    const int icons = Theme::titleBarRightIconsX(w);
-    const int right = icons - (icons < w ? 2 : 4);
-    const int tw = t.textWidth(tm) - 2;   // no spacing column after the last glyph
-    const int x = right - tw;
-    t.fillRect(x - 3, 0, tw + 6, 20, TFT_BLACK);
-    t.setTextColor(Theme::CYAN, TFT_BLACK);
-    t.setCursor(x, 3);
-    t.print(tm);
-    return (int16_t)(x - 3 - 4);
-}
-#endif
 #if defined(CYD_GPS)
 // The GPS label, left of the right-hand icons in the top bar: there only
 // while the GPS has a fresh fix (or a bench fix typed in on the console), and
@@ -2215,39 +2188,12 @@ static int16_t drawCornerClock(TFT_eSPI& t, int w) {
 // straight after the background like the watch's corner clock. Returns where
 // the WATCH pill's free span must end, or -1.
 static const int GPS_LABEL_W_PLAIN = 22;
-#if defined(CARDPUTER_ADV)
-// With wardrive on, the label is a wardrive tag: green rows written, amber
-// satellites heard while it waits, red when there is no GPS or no card.
-// With it off, the label is the one every GPS board has.
-static const int GPS_LABEL_W_WD = 52;
-static int gpsLabelW() { return Wardrive::enabled() ? GPS_LABEL_W_WD : GPS_LABEL_W_PLAIN; }
-static bool gpsLabelShown() { return Wardrive::enabled() || Gnss::fresh(millis()) || Gnss::faked(); }
-static void wardriveTag(char* buf, size_t n, uint16_t& col) {
-    const uint32_t now = millis();
-    const bool talking = Gnss::lastGoodMs() && now - Gnss::lastGoodMs() < 5000;
-    const Wardrive::SdState st = Wardrive::sdState(now);
-    const uint32_t r = Wardrive::written();
-    if (st == Wardrive::SdState::NO_CARD)         { snprintf(buf, n, "NO CARD"); col = Theme::RED; }
-    else if (st == Wardrive::SdState::LOW_MEMORY) { snprintf(buf, n, "WD MEM"); col = Theme::RED; }
-    else if (!talking)                            { snprintf(buf, n, "NO GPS"); col = Theme::RED; }
-    else if (st == Wardrive::SdState::LOGGING) {
-        if (r < 10000) snprintf(buf, n, "WD %lu", (unsigned long)r);
-        else           snprintf(buf, n, "WD %lu.%luK", (unsigned long)(r / 1000), (unsigned long)(r / 100 % 10));
-        col = Theme::GREEN;
-    }
-    else { snprintf(buf, n, "WD %u SAT", Gnss::sky().heard); col = Theme::AMBER; }
-}
-#else
 static int gpsLabelW() { return GPS_LABEL_W_PLAIN; }
 static bool gpsLabelShown() { return Gnss::fresh(millis()) || Gnss::faked(); }
-#endif
 static int16_t drawGpsLabel(TFT_eSPI& t, int w) {
     if (!gpsLabelShown()) return -1;
     uint16_t col = 0xF800;          // TFT_RED, not a theme colour
     char txt[12] = "GPS";
-#if defined(CARDPUTER_ADV)
-    if (Wardrive::enabled()) wardriveTag(txt, sizeof txt, col);
-#endif
     const int lw = gpsLabelW();
     const int right = Theme::titleBarRightIconsX(w) - 2;
     const int x = right - lw;
@@ -3407,20 +3353,13 @@ static const uint8_t FIXED_COUNTER_TYPES_N =
 // rest. Nothing folds it in -- it is neither a tracker, a camera nor an
 // attack. A column with nothing in it is not drawn, so the row only grows
 // while an operator is in earshot.
-#if SQUACH_LORA
-static const uint8_t LORA_COUNTER_TYPES = 1;
-#else
 static const uint8_t LORA_COUNTER_TYPES = 0;
-#endif
 static const uint8_t MAX_COUNTER_TYPES = FIXED_COUNTER_TYPES_N + 1 + LORA_COUNTER_TYPES;
 static uint8_t activeCounterTypes(DetectionType* out) {
     uint8_t n = 0;
     for (; n < FIXED_COUNTER_TYPES_N; n++) out[n] = FIXED_COUNTER_TYPES[n];
     if (mineColumn())                                       out[n++] = DetectionType::MINE;
     else if (Settings::typeEnabled(DetectionType::IBEACON)) out[n++] = DetectionType::IBEACON;
-#if SQUACH_LORA
-    out[n++] = DetectionType::LORAWAN;
-#endif
     return n;
 }
 // Portrait (narrow) caps at 4 per row -- see the comment above. Landscape
@@ -4142,13 +4081,7 @@ void missStart(uint32_t now) {
 
 // ---- the free roll's die --------------------------------------------------------
 // What he says when one turns up: how to throw it on this board.
-#if defined(CARDPUTER_ADV)
-const char* const FREE_LINE = "A die! Press P to roll it.";
-#elif defined(STICKS3)
-const char* const FREE_LINE = "A die! FREE ROLL, in the journal.";
-#else
 const char* const FREE_LINE = "A die! Tap it to roll.";
-#endif
 
 // Thrown: up it goes, from wherever it had got to. What it rolls is decided
 // when it has left the screen (encounterBack), and it comes back down as any
@@ -5117,16 +5050,9 @@ void uiClearTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool adv
     // The T-Deck's LORA pill lives in that middle too, whenever the radio is
     // on, so the tiles sit under it then (asked for 2026-10-13, always-on
     // 2026-10-15).
-#if defined(TWATCH_S3)
-    const bool tilesLow = true;
-#else
     const bool tilesLow = eng.watchKind() != DetectionEngine::WatchKind::NONE ||
                           eng.huntKind()  != DetectionEngine::WatchKind::NONE
-#if SQUACH_LORA && defined(TDECK_PLUS)
-                          || Settings::loraListen() != 0   // the LORA pill is up whenever the radio is on (2026-10-15)
-#endif
                           ;
-#endif
     const int tilesTop      = tilesLow ? titleBottom + 2 : 2;
     // The 135-pixel boards may borrow a third row on a crowded day (see the
     // fit below); Squachy gives up that row's height only while it is used.
@@ -5211,19 +5137,8 @@ void uiClearTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool adv
     // The battery lamp, under everything that moves for the same reason as
     // the corner clock: a speech bubble that reaches up there covers it.
     drawBatteryGauge(t, now);
-#if defined(TWATCH_S3)
-    // Under everything that moves: see drawCornerClock().
-    if (DrawBand::has(0, titleBottom)) s_cornerClockPillR = drawCornerClock(t, w);
-    twatchGpsBadge(t);   // under the bubbles too
-#if SQUACH_LORA
-    twatchLoraBadge(t);
-#endif
-#endif
 #if defined(CYD_GPS)
     if (DrawBand::has(0, titleBottom)) s_cornerClockPillR = drawGpsLabel(t, w);
-#endif
-#if SQUACH_LORA && defined(TDECK_PLUS)
-    twatchLoraBadge(t);   // LORA n NEW, under the GPS label, under the bubbles
 #endif
     // Everything from here that moves by the call, not by the clock, moves
     // on the mascot's clock. See uiMascotStep().
@@ -5262,13 +5177,6 @@ void uiClearTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool adv
     // fully repaints this whole region every frame, so skipping him
     // just leaves it as animated negative space — no layout changes
     // needed anywhere else on this screen.
-#if CROWD_BENCH
-    // A test build: the crowd benchmark stands in for the Squachys while it
-    // runs, and the visit machine sits it out.
-    if (CrowdBench::active() && !Settings::boringMode() && !s_infoOnly)
-        CrowdBench::draw(t, now, sqTop, squachyBottom);
-    else
-#endif
     if (!Settings::boringMode() && !s_infoOnly) {
         // The last argument is the SIZE row in Settings. CLEAR is the only
         // screen that passes it: everywhere else he is a cameo in a box
@@ -5330,11 +5238,6 @@ void uiClearTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool adv
         // so his soles, not his shadow, land on the bar's top line.
         {
             Squachy::setSizeBoost(soloBoost(t, Settings::squachySizePct()));
-#if defined(SQW_SMALL)
-            // At 135 rows he fills his band: a bubble at its top sat on his
-            // face. It hangs from his feet instead.
-            Squachy::setBubbleSinkTo(sqFeet);
-#endif
             Squachy::tick(t, w / 2, sqTop, sqFeet + SQ_FOOT_SINK - sqTop, now, step,
                           1.0f, false, -1, Settings::squachySizePct());
             Squachy::setBubbleSinkTo(-1);
@@ -5767,17 +5670,6 @@ void uiClearTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool adv
                  (unsigned)s_hitsThisBoot, (unsigned)eng.logCount());
         t.setTextColor(Theme::WHITE, Theme::BG);
         t.setCursor(6, y); t.print(line); y += 13;
-#if defined(CARDPUTER_ADV) && defined(CYD_GPS)
-        if (Wardrive::enabled()) {
-            char st[24];
-            Gnss::status(now, st, sizeof st);
-            const bool logging = Wardrive::sdState(now) == Wardrive::SdState::LOGGING;
-            if (Wardrive::sdState(now) == Wardrive::SdState::NO_CARD) snprintf(st, sizeof st, "NO CARD");
-            snprintf(line, sizeof line, "WARDRIVE %s  rows %lu", st, (unsigned long)Wardrive::written());
-            t.setTextColor(logging ? Theme::GREEN : Theme::AMBER, Theme::BG);
-            t.setCursor(6, y); t.print(line); y += 13;
-        }
-#endif
         y += 3;
         static const char* const KEYS[] = {
             "S scan   L log   D desk   B background",

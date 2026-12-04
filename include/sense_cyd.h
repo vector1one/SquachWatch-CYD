@@ -76,12 +76,6 @@ uint8_t     senseCydMode();                 // SENSE_MODE_*
 const char* senseCydRadio();
 // The Monster C5's own line about itself ($I: firmware, MAC, ...), "" for none.
 const char* senseCydRadioInfo();
-#if defined(TAB5)
-// From the loop, whatever screen is up: a few seconds after boot it listens on
-// the back connector once for a Monster C5, and says so if one answers.
-void senseTab5Probe(uint32_t now);
-bool senseTab5MonsterSeen();
-#endif
 
 // SENSE OPEN / SENSE CLOSE / SENSE OPEN NOWIFI on the console (bench): 1 open the
 // screen, 2 back to the detector, 3 open it as if no network were saved (the

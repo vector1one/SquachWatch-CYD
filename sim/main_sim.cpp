@@ -86,7 +86,6 @@
 #include "my_alerts.h"
 #include "png_writer.h"
 #include "touch_cal.h"
-#include "ui_lorahome.h"
 // HUMAN SENSING's screen, built with SENSE_CYD_APP on its own objects (see the
 // Makefile); its header is read with the flag so the calls are declared.
 #define SENSE_CYD_APP 1
@@ -94,10 +93,6 @@
 #undef SENSE_CYD_APP
 void simSenseBegin(uint32_t now);   // sim/sense_cyd_sim.cpp
 void simSenseStep(uint32_t now);
-#include "ui_lorasettings.h"
-#include "ui_lorachat.h"
-#include "lora_channels.h"
-#include "lora_sim.h"           // the made-up band the LORA page reads
 
 // A few plausible log entries so screens have something real to draw --
 // counters, LOG rows, an ALERT target. Seeded through the engine's own
@@ -279,11 +274,6 @@ static void gpsFeed(uint32_t nowMs) {
 // SQUACHSIM_LORACH: the channel chip's pick for network `net` (0 Meshtastic,
 // 1 MeshCore), set the way a tap leaves it -- by name in the settings store --
 // and both picks cleared first, because the NVS shim may remember a run.
-static void simLoraPick(uint8_t net) {
-    Settings::setLoraTxChan(false, "");
-    Settings::setLoraTxChan(true, "");
-    if (const char* ch = getenv("SQUACHSIM_LORACH")) Settings::setLoraTxChan(net != 0, ch);
-}
 
 static void usage() {
     fprintf(stderr,
@@ -776,7 +766,6 @@ int main(int argc, char** argv) {
     // last 80 seconds of packets -- and all of it is millis(), which starts at
     // zero here. An hour after boot, unless pinned, so none of it is "before
     // the board was on".
-    else if (screen == "lora" || screen == "lorasettings" || screen == "lorachat") now = 3600000u;
 
     // Virtual time, in the ONE-SHOT renderer too, not just the interactive
     // emulator.
@@ -799,13 +788,9 @@ int main(int argc, char** argv) {
 
     // The LORA page's compose line, typed: one key every two frames from the
     // capture (SQUACHSIM_LORATYPE), then Enter.
-    const char* loraType = (screen == "lora" || screen == "lorasettings" || screen == "lorachat") ? getenv("SQUACHSIM_LORATYPE") : nullptr;
-    const bool loraRest = getenv("SQUACHSIM_LORAREST") != nullptr;
     // LORA SETTINGS types from frame 30 of the warm-up, after the --tap that
     // opens an edit line, so the capture shows the line typed.
     // LORA CHATS from frame 10, so the capture shows forty keys of it typed.
-    const uint32_t loraTypeAt = now + (uint32_t)(screen == "lorasettings" ? 30 : screen == "lorachat" ? 10 : frames) * STEP_MS;
-    size_t loraTyped = 0;
     auto tick = [&](uint32_t t) {
         SimClock::nowMs = t;
         if      (screen == "clear")    { Theme::setRedGlyph(!Squachy::th3Unlocked()); uiClearEmoteTick(t); uiClearTick(frame, t, engine, true, false);
@@ -970,39 +955,10 @@ int main(int argc, char** argv) {
         else if (screen == "fieldguide") uiCryptidGuideDraw(frame, t);
         else if (screen == "alertkbd") uiWifiPassTick(frame, t);
         else if (screen == "wifiadd")  uiWifiAddTick(frame, t, engine);
-        else if (screen == "lora") {
-            SimLora::step(t);
-            if (loraType && t >= loraTypeAt) {
-                const size_t want = (t - loraTypeAt) / (2 * STEP_MS) + 1, len = strlen(loraType);
-                for (; loraTyped < want && loraTyped <= len; loraTyped++)
-                    uiLoraHomeKey(loraTyped < len ? loraType[loraTyped] : '\n', t);
-            }
-            uiLoraHomeTick(frame, t);
-        }
-        else if (screen == "lorachat") {
-            SimLora::step(t);
-            if (loraType && t >= loraTypeAt) {
-                const size_t want = (t - loraTypeAt) / (2 * STEP_MS) + 1, len = strlen(loraType);
-                for (; loraTyped < want && loraTyped < len; loraTyped++)
-                    uiLoraChatKey(loraType[loraTyped] == '|' ? '\n' : loraType[loraTyped], t);
-            }
-            uiLoraChatTick(frame, t);
-        }
         else if (screen == "sensing") {
             // HUMAN SENSING at this panel's size; SQUACHSIM_SENSE picks the room.
             simSenseStep(t);
             uiSensingTick(frame, t);
-        }
-        else if (screen == "lorasettings") {
-            SimLora::step(t);
-            // Typed into whatever edit line a --tap opened, from the capture
-            // on; a '|' in the text is Enter.
-            if (loraType && t >= loraTypeAt) {
-                const size_t want = (t - loraTypeAt) / (2 * STEP_MS) + 1, len = strlen(loraType);
-                for (; loraTyped < want && loraTyped < len; loraTyped++)
-                    uiLoraSettingsKey(loraType[loraTyped] == '|' ? '\n' : loraType[loraTyped], t);
-            }
-            uiLoraSettingsTick(frame, t, loraRest);
         }
         else if (screen == "poses") {
             // Every arm movement he has, for the costume test in
@@ -1174,46 +1130,9 @@ int main(int argc, char** argv) {
         if (screen == "myalerts") uiMyAlertsInit(frame);
         else uiWifiPassInitText(frame, "WIFI NAME TO WATCH", "* = anything, ? = one", "veh9*", MyAlerts::PAT_MAX, false);
     }
-    else if (screen == "lora") {
-        SimLora::Config lc;
-        lc.captureAt = now + (uint32_t)frames * STEP_MS;
-        lc.quietSecs = getenv("SQUACHSIM_LORAQUIET") ? (uint16_t)atoi(getenv("SQUACHSIM_LORAQUIET")) : 0;
-        lc.net       = tabIdx ? 1 : 0;
-        lc.unread    = getenv("SQUACHSIM_LORANEW") ? (uint16_t)atoi(getenv("SQUACHSIM_LORANEW")) : 0;
-        // LORA TX set, not cycled blind: the NVS shim may remember a run.
-        const bool tx = getenv("SQUACHSIM_LORATX") || getenv("SQUACHSIM_LORATYPE");
-        for (int g = 0; g < 3 && (Settings::loraTxDbm() != 0) != tx; g++) Settings::cycleLoraTx();
-        SimLora::begin(lc);
-        simLoraPick(lc.net);
-        uiLoraHomeInit(frame);
-        uiLoraHomeSetNet(lc.net);
-        if (tabIdx == 2) uiLoraHomeShowDms();     // --tab 2: the DMs tab
-    }
-    else if (screen == "lorachat") {
-        SimLora::Config lc;
-        lc.captureAt = now + (uint32_t)frames * STEP_MS;
-        lc.net       = tabIdx ? 1 : 0;
-        const bool tx = getenv("SQUACHSIM_LORATX") || getenv("SQUACHSIM_LORATYPE");
-        for (int g = 0; g < 3 && (Settings::loraTxDbm() != 0) != tx; g++) Settings::cycleLoraTx();
-        SimLora::begin(lc);
-        simLoraPick(lc.net);
-        uiLoraChatSelect(tabIdx == 2 ? 2 : lc.net);
-        // --tab 2: the DMs list; SQUACHSIM_DMPEER=3b1c9a00 opens that conversation.
-        // SQUACHSIM_DMNET=1: that conversation is on MeshCore (4e0a7f12 is JERSEY DVL).
-        if (const char* dp = getenv("SQUACHSIM_DMPEER"))
-            uiLoraChatOpenDm((uint32_t)strtoul(dp, nullptr, 16), getenv("SQUACHSIM_DMNET") ? Lora::Proto::MESHCORE : Lora::Proto::MESHTASTIC);
-        uiLoraChatInit(frame);
-    }
     else if (screen == "sensing") {
         simSenseBegin(now);
         uiSensingInit(frame);
-    }
-    else if (screen == "lorasettings") {
-        SimLora::Config lc;
-        lc.captureAt = now + (uint32_t)frames * STEP_MS;
-        SimLora::begin(lc);
-        simLoraPick(tabIdx ? 1 : 0);
-        uiLoraSettingsInit(frame, true);
     }
     else if (screen == "wifiadd")    uiWifiAddInit(frame);
     else if (screen == "dex") {
@@ -1459,7 +1378,6 @@ int main(int argc, char** argv) {
         else if (screen == "light")      uiLightScroll(1);
         else if (screen == "detfilter")  uiDetFilterScroll(1);
         else if (screen == "ignorelist") uiIgnoreListScroll(1);
-        else if (screen == "lorasettings") uiLoraSettingsScrollBy(26);
         else                             uiSettingsScroll(1);
     }
 
@@ -1471,7 +1389,6 @@ int main(int argc, char** argv) {
     // landed, then a pet (or, on his shades with the aura lit, a reading).
     // Anything else is the background's.
     auto tapAt = [&](int x, int y, uint32_t when) {
-        if (screen == "lorasettings") { uiLoraSettingsTap(x, y, when); return; }
         // The pet first, as on the board: a still tap is a grab and a let-go.
         if (Pet::clippyHit(x, y)) { Pet::clippyGrab(x, y, when); Pet::clippyRelease(when); }
         else if (uiClearEncounterTap(x, y, when)) {}   // the Lost Signal, the Elder's photo

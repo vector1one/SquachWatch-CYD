@@ -26,9 +26,6 @@
 #include "squachy.h"
 #if SENSE_RICH
 #include "sense_vitals.h"
-#if defined(TAB5)
-#include "tab5_radio.h"
-#endif
 #endif
 #include <Arduino.h>
 #include <math.h>
@@ -145,9 +142,6 @@ Word stateWord(uint32_t now) {
     Word r; r.sub[0] = 0;
     const SenseReport& s = SenseStore::last();
     const char* net = senseCydNetwork();
-#if defined(TAB5)
-    if (!Tab5Radio::senseCapable()) { r.w = "UPDATE RADIO"; r.c = Theme::AMBER; snprintf(r.sub, sizeof r.sub, "reopen HUMAN SENSING to update"); return r; }
-#endif
     if (!net[0]) { r.w = "ADD WIFI"; r.c = Theme::AMBER; snprintf(r.sub, sizeof r.sub, "tap here to save a network"); }
     else if (!SenseStore::heard()) { r.w = "STARTING"; r.c = Theme::AMBER; snprintf(r.sub, sizeof r.sub, "waking the radio"); }
     else if (!SenseStore::fresh(now)) { r.w = "RADIO LOST"; r.c = Theme::AMBER; snprintf(r.sub, sizeof r.sub, "nothing for %lu s", (unsigned long)((now - SenseStore::lastAt()) / 1000)); }

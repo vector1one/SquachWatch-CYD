@@ -104,14 +104,10 @@ void uiMyAlertsTick(TFT_eSPI& t, uint32_t now) {
     const uint8_t n = MyAlerts::count();
     const Bar b = bar(t, 4);
     if (!n) {
-#if defined(SQW_SMALL)
-        paragraph(t, ROW_Y0 + 4, Theme::WHITE, "Alert on a WiFi name. ADD types one: veh* catches veh912.");
-#else
         paragraph(t, ROW_Y0 + 4, Theme::WHITE,
                   "Get an alert when a WiFi network's name matches one of yours. ADD types one. "
                   "Plain text catches names that start with it. * stands for anything, ? for one "
                   "character: veh* catches veh912 and veh9?? catches veh901. Up to eight.");
-#endif
     }
     const int fit   = rowsThatFit(t, b.y[0]);
     const int first = firstRow(fit);

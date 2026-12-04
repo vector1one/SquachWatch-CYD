@@ -1,15 +1,9 @@
 // SquachWatch-CYD — wall-clock time. See clock.h.
 #include "clock.h"
 #include "december.h"
-#if defined(MEOWKIT)
-#include "meowkit_board.h"   // MEOW: the board's expander and power chip, read back
-#endif
 #include "serial_flush.h"
 #include "security.h"   // a locked device takes no console commands
 #include "ota_wifi.h"    // the WIFI command lists the saved networks
-#if defined(TAB5)
-#include "tab5_radio.h"   // C6UPDATE, for the bench
-#endif
 #if defined(SENSE_CYD_APP)
 #include "sense_cyd.h"      // SENSE <cmd>
 void consoleFrameShot();     // main.cpp: SENSE SHOT
@@ -18,11 +12,8 @@ void consoleFrameShot();     // main.cpp: SENSE SHOT
 #if defined(ARDUINO_ARCH_ESP32) && !defined(SQW_NO_RADIO)
 #include <esp_phy_init.h> // RADIO FULLCAL (not on the Tab5: the P4 has no radio of its own)
 #endif
-#include "flood_bench.h" // FLOOD N, for the bench (a no-op outside FLOOD_BENCH builds)
 #include "settings.h"
-#include "wigle_up.h"      // WIGLEKEY, from the flasher page
 #include "encounters.h"    // ENCOUNTER <n>, for the bench
-#include "crowd_bench.h"
 #include "blackbox.h"    // BLACKBOX dumps it
 #include "pet.h"         // YETI DISCO / YETI FLOSS
 #include "ota_core.h"    // VERTEST, on bench builds
@@ -34,8 +25,6 @@ void consoleFrameShot();     // main.cpp: SENSE SHOT
 #if defined(BENCH_TOOLS) && SQUACH_MESH
 #include "meshtalk.h"    // SQUAD JOIN / SAY / TEXT / EMOTE, for testing the phone app
 #endif
-#include "lora_sniffer.h" // LORA ..., the radio (a no-op on a board without one)
-#include "tag_ring.h"     // RING NAME <text>, for the bench
 
 // RUNTIME: main.cpp lists how long the last few boots ran.
 volatile bool g_consoleRuntime = false;
@@ -86,15 +75,7 @@ extern volatile bool g_consoleMeaty;
 extern volatile bool g_consolePet;
 extern volatile bool g_consoleJail;
 extern volatile bool g_consoleFree;
-#if SQW_TRACKBALL
-// TBALL: the T-Deck trackball's edges on the console, on or off; TBALL n:
-// how many edges make one step (main.cpp, smallKeysRead).
-extern volatile uint8_t g_ballEdgesPerStep;
-extern volatile bool    g_ballTrace;
-void tdeckBallStatus();   // the counts and the lines' levels, after either
-#endif
 #if SQW_DEVTOOLS
-#include "shake.h"
 extern volatile uint8_t  g_devKey;
 extern volatile uint16_t g_devKeyMs;
 extern char g_devSdPath[48];
@@ -105,9 +86,6 @@ extern volatile bool     g_devQuiet;
 extern volatile uint8_t  g_devImu;
 extern char              g_devType[48];
 extern volatile uint8_t  g_devTypeAt, g_devTypeN;
-#endif
-#if defined(CARDPUTER_ADV)
-extern volatile int8_t g_consoleExt;
 #endif
 extern volatile bool g_consoleOutfitSet;
 extern volatile bool g_consoleAura;
@@ -121,11 +99,6 @@ extern volatile bool g_consoleBattLog;
 extern volatile int8_t g_consoleSound;
 extern volatile bool g_consoleScreen;
 extern volatile int8_t g_consoleLoraSet;   // main.cpp: LORASET, the T-Deck's LORA SETTINGS from the bench
-#if defined(FREENOVE_S3) || defined(FREENOVE_S3_35)
-extern volatile bool g_consolePowerOff;   // main.cpp: POWER OFF, the Freenove boards' deep sleep
-extern volatile bool g_consoleNapTest;       // main.cpp: NAPTEST, POWER OFF that wakes itself 3 s later
-extern volatile bool g_consolePowerLog;   // main.cpp: POWERLOG, the power diary
-#endif
 extern volatile bool g_consoleRadioTest;
 extern volatile bool g_consolePmu;
 extern volatile uint8_t g_consoleGps;
@@ -564,11 +537,7 @@ void pollSerial() {
     // A line buffer rather than a parser. Anything that is not the one
     // command is answered and dropped -- this is a debug port, and silence
     // in response to a typo is worse than a line of help.
-#if SQW_WIGLE_UPLOAD
-    static char line[160];   // WIGLEKEY <WiGLE's Encoded for use value, up to about 120>
-#else
     static char line[128];   // WIFISAVE <name><TAB><password> on the Tab5; LORA CHAN MT <name> <32-byte base64 key>
-#endif
     static uint8_t len = 0;
 
     while (Serial.available() > 0) {
@@ -588,38 +557,7 @@ void pollSerial() {
             Serial.println("[security] locked -- unlock it on the screen first.");
             continue;
         }
-#if defined(TAB5) && defined(SENSE_CYD_APP)
-        // WIFISAVE <name><TAB><password>: the Tab5 has no WIFI NETWORKS screen
-        // yet, so tools/tab5_wifi.py sends this (asking for the password
-        // without showing it). Never echoed; the buffer is wiped after.
-        if (strcasecmp(line, "C6UPDATE") == 0) { Tab5Radio::g_c6UpdateConsole = true; continue; }   // bench
-        if (strcasecmp(line, "WIFI FORGET") == 0) {   // the USE network out of the list
-            const uint8_t before = OtaWifi::savedCount();
-            OtaWifi::forget();
-            Serial.printf("[wifi] %s; %u saved now\n", OtaWifi::savedCount() < before ? "forgotten" : "nothing to forget", (unsigned)OtaWifi::savedCount());
-            continue;
-        }
-        if (strncasecmp(line, "WIFISAVE ", 9) == 0) {
-            char* name = line + 9;
-            char* tab = strchr(name, '\t');
-            if (tab) *tab = 0;
-            const bool ok = tab && OtaWifi::saveNetwork(name, tab + 1);
-            memset(line, 0, sizeof line);
-            Serial.println(ok ? "[wifi] network saved; HUMAN SENSING joins it next time it opens"
-                              : "[wifi] WIFISAVE: not saved (WIFISAVE <name><TAB><password>)");
-            continue;
-        }
-#endif
 
-        if (strncasecmp(line, "FLOOD ", 6) == 0) {
-            // A thousand a second is five times the loudest room measured;
-            // a typo like -1 would be sixty-five thousand in one burst.
-            int n = atoi(line + 6);
-            if (n < 0) n = 0;
-            if (n > 1000) n = 1000;
-            floodSet((uint16_t)n);
-            continue;
-        }
         if (strncasecmp(line, "SCAN ", 5) == 0) {
             const char* a = line + 5;
             while (*a == ' ') a++;
@@ -695,8 +633,6 @@ void pollSerial() {
                                                   Serial.printf("[dev] skin %u\n", Settings::alertSkin()); continue; }
         if (strcasecmp(line, "QUIET") == 0)     { g_devQuiet = !g_devQuiet;
                                                   Serial.printf("[dev] alerts %s\n", g_devQuiet ? "QUIET" : "on"); continue; }
-        if (strcasecmp(line, "IMU") == 0)       { static bool on = false; on = !on; Shake::setTrace(on);
-                                                  Serial.printf("[imu] trace %s\n", on ? "on" : "off"); continue; }
         if (strcasecmp(line, "KEY NEXT") == 0)  { g_devKey = 1; continue; }
         if (strcasecmp(line, "KEY PREV") == 0)  { g_devKey = 2; continue; }
         if (strcasecmp(line, "KEY HOME") == 0)  { g_devKey = 3; continue; }
@@ -718,30 +654,6 @@ void pollSerial() {
         }
 #endif
         if (strcasecmp(line, "LEGEND") == 0) { g_consoleLegend = true; continue; }
-#if defined(MEOWKIT)
-        // MEOW: the MeowKit's expander and power chip, read back (bring-up).
-        if (strcasecmp(line, "MEOW") == 0) { MeowKit::report(); continue; }
-#endif
-#if SQW_TRACKBALL
-        if (strcasecmp(line, "TBALL") == 0) {
-            g_ballTrace = !g_ballTrace;
-            Serial.printf("[ball] trace %s, %u edges a step\n", g_ballTrace ? "on" : "off", (unsigned)g_ballEdgesPerStep);
-            tdeckBallStatus();
-            continue;
-        }
-        if (strncasecmp(line, "TBALL ", 6) == 0) {
-            const int n = atoi(line + 6);
-            if (n >= 1 && n <= 50) g_ballEdgesPerStep = (uint8_t)n;
-            Serial.printf("[ball] %u edges a step\n", (unsigned)g_ballEdgesPerStep);
-            tdeckBallStatus();
-            continue;
-        }
-#endif
-#if defined(CARDPUTER_ADV)
-        if (strcasecmp(line, "EXT ON") == 0)  { g_consoleExt = 1; continue; }
-        if (strcasecmp(line, "EXT OFF") == 0) { g_consoleExt = 0; continue; }
-        if (strcasecmp(line, "EXT ROT") == 0) { g_consoleExt = 2; continue; }
-#endif
         if (strcasecmp(line, "CLIPPY") == 0) { g_consoleClippy = true; continue; }
         // The yeti pet's dances, on demand: now if he is there, else he comes on.
         if (strcasecmp(line, "YETI DISCO") == 0) { Pet::yetiDance(0); Serial.println("[yeti] disco"); continue; }
@@ -770,13 +682,6 @@ void pollSerial() {
         }
         if (strcasecmp(line, "BALL") == 0)    { g_consoleBall = true; continue; }
         if (strcasecmp(line, "RING") == 0)    { g_consoleRing = true; continue; }
-#if SQW_RING
-        if (strncasecmp(line, "RING NAME ", 10) == 0) {
-            TagRing::armFind(line + 10);
-            Serial.printf("[ring] waiting for a device named *%s* that takes connections\n", line + 10);
-            continue;
-        }
-#endif
         if (strcasecmp(line, "PET") == 0)     { g_consolePet = true; continue; }
         if (strcasecmp(line, "JAIL") == 0)    { g_consoleJail = true; continue; }
         if (strcasecmp(line, "FREE") == 0)    { g_consoleFree = true; continue; }
@@ -806,11 +711,6 @@ void pollSerial() {
         if (strcasecmp(line, "LORASET DET") == 0)  { g_consoleLoraSet = 1; continue; }
         if (strcasecmp(line, "LORASET HOME") == 0) { g_consoleLoraSet = 2; continue; }
         if (strcasecmp(line, "LORASET PRESET") == 0) { g_consoleLoraSet = 3; continue; }   // the next Meshtastic preset
-#if defined(FREENOVE_S3) || defined(FREENOVE_S3_35)
-        if (strcasecmp(line, "POWER OFF") == 0) { g_consolePowerOff = true; continue; }
-        if (strcasecmp(line, "NAPTEST") == 0)   { g_consoleNapTest = true; g_consolePowerOff = true; continue; }
-        if (strcasecmp(line, "POWERLOG") == 0)  { g_consolePowerLog = true; continue; }
-#endif
         if (strcasecmp(line, "RADIO TEST") == 0) { g_consoleRadioTest = !g_consoleRadioTest; Serial.printf("[radio] bench test %s\n", g_consoleRadioTest ? "ON: cycling on the cable, screen or not" : "OFF"); continue; }
         if (strcasecmp(line, "PMU") == 0)    { g_consolePmu = true; continue; }
         if (strcasecmp(line, "GPS") == 0)    { g_consoleGps = 1; continue; }
@@ -852,16 +752,7 @@ void pollSerial() {
         // WIGLEKEY <WiGLE's "Encoded for use" value>, from the flasher page:
         // the key for UPLOAD NOW. WIGLEKEY CLEAR forgets it. Never echoed.
         if (strncasecmp(line, "WIGLEKEY", 8) == 0) {
-#if SQW_WIGLE_UPLOAD
-            const char* v = line + 8;
-            while (*v == ' ') v++;
-            if (strcasecmp(v, "CLEAR") == 0) { WigleUp::clearKey(); Serial.println("[wigle] key cleared"); }
-            else if (!*v) Serial.printf("[wigle] key %s\n", WigleUp::hasKey() ? "set" : "not set");
-            else if (WigleUp::setKey(v)) Serial.printf("[wigle] key saved for %s\n", WigleUp::keyName());
-            else Serial.println("[wigle] key refused: not WiGLE's Encoded for use value");
-#else
             Serial.println("[wigle] no upload on this board: use the flasher page's UPLOAD TO WIGLE");
-#endif
             continue;
         }
         if (strcasecmp(line, "RTC") == 0)    { g_consoleRtc = true; continue; }
@@ -873,14 +764,12 @@ void pollSerial() {
             Serial.printf("[radio] duty -> %s\n", Settings::radioDutyName(Settings::radioDutyRaw()));
             continue;
         }
-        if (Lora::console(line)) continue;
         if (strcasecmp(line, "RUNTIME") == 0) { g_consoleRuntime = true; continue; }
 #if defined(ARDUINO_ARCH_ESP32) && !defined(TWATCH_S3)
         if (strcasecmp(line, "CHARGE") == 0) { g_consoleCharge = true; continue; }
 #endif
 #if defined(ARDUINO_ARCH_ESP32)   // the radios themselves: nothing to ask in the emulator
         if (strcasecmp(line, "RADIO HEAL") == 0) { g_consoleHeal = true; continue; }
-#if !defined(SQW_NO_RADIO)
         if (strcasecmp(line, "RADIO FULLCAL") == 0) {
             // Throw away the radio's saved tuning and restart: the next boot
             // has nothing to load, so it calibrates from scratch.
@@ -888,21 +777,7 @@ void pollSerial() {
             delay(300);
             ESP.restart();
         }
-#endif
         if (strncasecmp(line, "RADIO", 5) == 0) { radioReport(strcasestr(line, "SCAN") != nullptr); continue; }
-#if SQW_WIFI_5G
-        // BAND: which WiFi bands the sniffer sweeps. BAND 2 is 2.4 GHz only,
-        // as on every other board; BAND BOTH adds the 5 GHz slice. Saved.
-        if (strncasecmp(line, "BAND", 4) == 0) {
-            const char* arg = line + 4;
-            while (*arg == ' ') arg++;
-            if (strcasecmp(arg, "2") == 0 || strcasecmp(arg, "2.4") == 0) { Settings::setWifi5(false); setWifi5Enabled(false); }
-            else if (strcasecmp(arg, "BOTH") == 0 || strcasecmp(arg, "5") == 0) { Settings::setWifi5(true); setWifi5Enabled(true); }
-            else if (*arg) { Serial.println("[radio] BAND 2 (2.4 GHz only) or BAND BOTH"); continue; }
-            Serial.printf("[radio] band: %s\n", Settings::wifi5() ? "2.4 + 5 GHz" : "2.4 GHz only");
-            continue;
-        }
-#endif
 #endif
         if (strncasecmp(line, "ZONE ", 5) == 0) {
             // ZONE US EASTERN, or ZONE 4: the flasher sends the name it
@@ -1112,10 +987,6 @@ void pollSerial() {
             serialFlush();
             volatile int* p = nullptr;
             *p = 1;
-#endif
-#if CROWD_BENCH
-        } else if (strncasecmp(line, "CROWD", 5) == 0) {
-            CrowdBench::command(line + 5);
 #endif
         } else {
             Serial.printf("[clock] unknown command. TIME <epoch seconds> sets the clock, "

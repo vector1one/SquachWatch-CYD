@@ -212,11 +212,7 @@ static bool mwInForm(uint32_t now) { return s_mForm != MForm::BALL && now - s_mF
 // x256, so it can sit between whole sizes: double was too big on the 2.8in
 // (2026-10-13), most of all beside a squad, so 1.75 alone and 1.5 with a
 // crowd on screen.
-#if defined(SQW_SMALL)
-static const int MW_K_ROOMY = 256, MW_K_CROWD = 256;
-#else
 static const int MW_K_ROOMY = 448, MW_K_CROWD = 384;
-#endif
 static int MW_K = MW_K_ROOMY;
 #define MW_SW (MW_W * MW_K >> 8)      // his size on the screen (the pets' layer)
 #define MW_SH (MW_H * MW_K >> 8)

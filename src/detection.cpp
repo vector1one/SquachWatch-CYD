@@ -17,7 +17,6 @@
 #include "my_alerts.h"
 #include "clock.h"
 #include "sound.h"
-#include "tag_ring.h"
 #if SQW_BOOT_POWEROFF
 void bootStage(uint8_t s);   // main.cpp: the power diary's steps through setup()
 #define BOOT_STAGE(n) bootStage(n)
@@ -44,14 +43,9 @@ static void logOwner(const Detection& det, uint8_t st, uint8_t frame) {
 // Bluetooth is the C6's controller over the same link, driven by the NimBLE
 // host the Arduino core builds in, through esp-nimble-cpp: the same API as
 // NimBLE-Arduino, so the scanner below is the one every board runs.
-#if defined(TAB5)
-#define SQW_WIFI_HOSTED 1
-#else
 #define SQW_WIFI_HOSTED 0
-#endif
 #define SQW_BLE 1
 #if SQW_WIFI_HOSTED
-#include "tab5_radio.h"
 #include <esp_wifi.h>   // the C6 driver's scan, over ESP-Hosted (startRawWifiScan)
 #include <esp_event.h>
 #else
@@ -97,9 +91,7 @@ static void logOwner(const Detection& det, uint8_t st, uint8_t frame) {
 #include <string.h>
 #include <atomic>
 #include "ad_fields.h"
-#if !defined(TAB5)   // the Tab5's card is not driven yet; nothing here reads SD directly anyway
 #include <SD.h>
-#endif
 
 // -------- which heap the pressure numbers below are about --------
 //
@@ -231,54 +223,6 @@ static volatile uint32_t s_wifiRaw = 0;  // every frame the sniffer was handed
 // hopChannel().
 static volatile uint16_t s_chanFrames[14];
 static uint16_t          s_chanRate[14];
-#if SQW_WIFI_5G
-// 5 GHz, on the one chip here that has it (the ESP32-C5). Indexed by the
-// driver's own 5 GHz channel bit, so 1-8 are channels 36-64, 9-20 are 100-144
-// and 21-28 are 149-177 (wifi_5g_channel_bit_t). Only channels the radio
-// agreed to tune to at boot are in s5Chan; the country decides which.
-//
-// The 2.4 GHz sweep is left exactly as it was. After each one, a short 5 GHz
-// slice: every 5 GHz channel that has been busy lately, plus two silent ones
-// in turn, so a new access point is found within a few sweeps. See hop5().
-#include <soc/soc_caps.h>
-static_assert(SOC_WIFI_SUPPORT_5G, "SQW_WIFI_5G needs a chip with 5 GHz WiFi");
-static uint8_t           s5Chan[29];        // bit -> channel; 0 = not allowed here
-static volatile uint16_t s5Frames[29];      // frames since the hop onto it
-static uint16_t          s5Rate[29];        // frames a second x16, smoothed, as s_chanRate
-static uint8_t           s5Count = 0;       // how many the radio accepted
-static bool              s5On    = true;    // BAND BOTH (true) or BAND 2 (false)
-static uint8_t           s5Slice[29];       // this slice's channels, in visiting order
-static uint8_t           s5Len = 0, s5Pos = 0;
-static uint8_t           s5Next = 1;        // where the silent-channel rotation resumes
-static uint32_t          s5Frames24 = 0;    // frames heard on 5 GHz since boot, for RADIO
-static inline uint8_t    bit5(uint8_t ch) { return (ch > 14) ? (uint8_t)CHANNEL_TO_BIT_NUMBER(ch) : 0; }
-bool wifi5Enabled()          { return s5On && s5Count; }
-void setWifi5Enabled(bool on) { s5On = on; }
-#endif
-#if defined(TWATCH_S3)
-// Two 512-bit memories of Bluetooth addresses, by hash: this five minutes
-// and the five before. An address in neither is an arrival. A collision
-// only ever hides one, and the count is a nudge, not a detection.
-static uint8_t           s_seenNow[64], s_seenPrev[64];
-static volatile uint32_t s_bleArrivals = 0;
-uint32_t bleArrivals() { return s_bleArrivals; }
-void bleArrivalsRoll(uint32_t now) {
-    static uint32_t at = 0;
-    if (now - at < 300000u) return;
-    at = now;
-    memcpy(s_seenPrev, s_seenNow, sizeof s_seenPrev);
-    memset(s_seenNow, 0, sizeof s_seenNow);
-}
-static void noteBleAddress(const uint8_t* a) {
-    uint32_t h = 2166136261u;
-    for (uint8_t i = 0; i < 6; i++) h = (h ^ a[i]) * 16777619u;
-    const uint16_t ix = (uint16_t)(h & 511u);
-    const uint8_t byte = (uint8_t)(ix >> 3), bit = (uint8_t)(1u << (ix & 7));
-    if (s_seenNow[byte] & bit) return;
-    s_seenNow[byte] |= bit;
-    if (!(s_seenPrev[byte] & bit)) s_bleArrivals++;
-}
-#endif
 uint32_t wifiFramesSeen() { return s_wifiRaw; }
 uint32_t advertsSeen()    { return s_advRaw; }
 
@@ -333,23 +277,8 @@ void radioReport(bool withScan) {
         char line[160];
         int n = snprintf(line, sizeof line, "[radio] channel busyness, frames/s:");
         for (uint8_t c = 1; c <= 13; c++) n += snprintf(line + n, sizeof line - n, " %u:%u", (unsigned)c, (unsigned)(s_chanRate[c] / 16));
-#if defined(TWATCH_S3)
-        snprintf(line + n, sizeof line - n, "; BLE arrivals %lu", (unsigned long)s_bleArrivals);
-#endif
         Serial.println(line);
     }
-#if SQW_WIFI_5G
-    {
-        char line[200];
-        int n = snprintf(line, sizeof line, "[radio] 5 GHz %s, %u channels allowed, %lu frames; busy:",
-                         s5On ? "on" : "OFF (BAND 2)", (unsigned)s5Count, (unsigned long)s5Frames24);
-        bool any = false;
-        for (uint8_t b = 1; b <= 28 && n < (int)sizeof line - 12; b++)
-            if (s5Chan[b] && s5Rate[b]) { n += snprintf(line + n, sizeof line - n, " %u:%u", (unsigned)s5Chan[b], (unsigned)(s5Rate[b] / 16)); any = true; }
-        if (!any) snprintf(line + n, sizeof line - n, " none yet");
-        Serial.println(line);
-    }
-#endif
     if (!withScan) return;
 #if SQW_WIFI_HOSTED
     (void)ch;
@@ -440,9 +369,6 @@ class BleScanCallbacks : public NimBLEScanCallbacks {
     // quiet room right up to the crash.
     void onDiscovered(const NimBLEAdvertisedDevice* adv) override {
         s_advRaw++;
-#if defined(TWATCH_S3)
-        noteBleAddress(adv->getAddress().getBase()->val);
-#endif
         const uint8_t t = adv->getAdvType();
         s_advKind[t == BLE_HCI_ADV_TYPE_ADV_IND ? 0 : t == BLE_HCI_ADV_TYPE_ADV_DIRECT_IND_HD ? 1 :
                   t == BLE_HCI_ADV_TYPE_ADV_SCAN_IND ? 2 : t == BLE_HCI_ADV_TYPE_ADV_NONCONN_IND ? 3 : 4]++;
@@ -525,20 +451,7 @@ class BleScanCallbacks : public NimBLEScanCallbacks {
         uint8_t printed[6];
         for (int i = 0; i < 6; i++) printed[i] = mac[5 - i];
         mac = printed;
-#if defined(TWATCH_S3)
-        // Wardriving: every device, not just the ones worth an alert. The
-        // name and the company ID are only asked for while it is on -- both
-        // cost a string on this task.
-        if (Wardrive::enabled()) {
-            const std::string nm = adv->haveName() ? adv->getName() : std::string();
-            bool hasId = false; uint16_t cid = 0;
-            if (adv->haveManufacturerData()) {
-                const std::string md = adv->getManufacturerData();
-                if (md.size() >= 2) { hasId = true; cid = (uint16_t)((uint8_t)md[0] | ((uint8_t)md[1] << 8)); }
-            }
-            Wardrive::noteBle(mac, nm.c_str(), (int8_t)adv->getRSSI(), hasId, cid);
-        }
-#elif defined(CYD_GPS)
+#if   defined(CYD_GPS)
         // Wardriving on the CYD GPS builds: the same, read straight from the
         // advert's bytes. The watch's std::string calls would allocate on the
         // Bluetooth task, and the CYD has too little heap for that.
@@ -592,12 +505,6 @@ class BleScanCallbacks : public NimBLEScanCallbacks {
         // (#22). Read from the advert's bytes now, with no string at all.
         const std::vector<uint8_t>& advPl = adv->getPayload();
         AdFields::copyName(advPl.data(), advPl.size(), det.name, sizeof(det.name));
-#if SQW_RING
-        // RING NAME, for the bench: any device by its advertised name.
-        if (TagRing::findWanted())
-            TagRing::noteNamed(mac, adv->getAddress().getType(), det.name, adv->isConnectable(),
-                               advPl.data(), advPl.size());
-#endif
         // The matched row's own label, for the types that cover several
         // devices -- see where the vendor is written, below.
         const char* label = nullptr;
@@ -843,10 +750,6 @@ class BleScanCallbacks : public NimBLEScanCallbacks {
         } else {
             det.vendor = "BLE";
         }
-#if SQW_RING
-        // RING connects later and wants the address type this advert used.
-        if (TagRing::canRing(det.type)) TagRing::noteSeen(det.mac, adv->getAddress().getType(), adv->isConnectable());
-#endif
         g_engine->postBle(det);
     }
 };
@@ -871,9 +774,6 @@ static void onWifiFrame(const uint8_t* frame, uint16_t sigLen, uint16_t avail, i
     {
         const uint8_t ch = channel;
         if (ch >= 1 && ch <= 13 && s_chanFrames[ch] < 0xFFFF) s_chanFrames[ch]++;
-#if SQW_WIFI_5G
-        else if (const uint8_t b = bit5(ch)) { if (s5Frames[b] < 0xFFFF) s5Frames[b]++; s5Frames24++; }
-#endif
     }
     if (sigLen < 24 || avail < 24) return;
     const uint8_t fc0 = frame[0];
@@ -1048,16 +948,7 @@ bool DetectionEngine::init() {
     }
     BOOT_STAGE(14);
 #else
-#if defined(TWATCH_S3)
-    // Not on the watch. It has the heap to spare, and tearing the driver down
-    // 50 ms after WiFi.mode() started it -- while the radio may still be
-    // calibrating -- is the leading suspect for its deaf boots (2026-09-24:
-    // deaf through resets, reflashes and a power cut, while the bare stock
-    // sketch on the same watch heard 15 networks the same minute).
-    static const bool SLIM_WIFI = false;
-#else
     static const bool SLIM_WIFI = true;    // A/B on the bench: 45 frames/40 s slim, 20/45 s stock
-#endif
     BOOT_STAGE(4);
     Serial.println("[boot] starting WiFi");
     serialFlush();
@@ -1128,24 +1019,6 @@ bool DetectionEngine::init() {
     Serial.printf("[boot] heap with WiFi started: %lu free, %lu largest\n", (unsigned long)ESP.getFreeHeap(), (unsigned long)heap_caps_get_largest_free_block(HEAP_PRESSURE_CAPS));
     esp_wifi_set_promiscuous(true);
     BOOT_STAGE(14);
-#if SQW_WIFI_5G
-    {
-        // Both bands, then ask the radio which 5 GHz channels it will tune
-        // to. Receive only: nothing here transmits, but the driver still
-        // applies the country's channel list, so its answer is the list.
-        const esp_err_t be = esp_wifi_set_band_mode(WIFI_BAND_MODE_AUTO);
-        s5Count = 0;
-        for (uint8_t b = 1; b <= 28; b++) {
-            const uint8_t ch = (uint8_t)BIT_NUMBER_TO_CHANNEL(b, WIFI_BAND_5G);
-            s5Chan[b] = (be == ESP_OK && esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE) == ESP_OK) ? ch : 0;
-            if (s5Chan[b]) s5Count++;
-        }
-        esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);
-        s5On = Settings::wifi5();
-        Serial.printf("[boot] 5 GHz: band mode err %d, %u of 28 channels accepted, %s\n",
-                      (int)be, (unsigned)s5Count, s5On ? "on" : "off (BAND 2)");
-    }
-#endif
     wifi_promiscuous_filter_t filter;
     filter.filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT | WIFI_PROMIS_FILTER_MASK_DATA;
     esp_wifi_set_promiscuous_filter(&filter);
@@ -1171,19 +1044,6 @@ bool DetectionEngine::init() {
     BOOT_STAGE(5);
     Serial.println("[boot] starting Bluetooth");
     serialFlush();
-#if defined(TAB5)
-    // The C6's controller first; without it NimBLEDevice::init() waits for
-    // a sync that never comes, forever.
-    if (!Tab5Radio::bleBegin()) {
-        Serial.println("[boot] no Bluetooth this boot: BLE detections are off");
-        BOOT_STAGE(7);
-        s_bootHeap.bleFree    = ESP.getFreeHeap();
-        s_bootHeap.bleLargest = heap_caps_get_largest_free_block(HEAP_PRESSURE_CAPS);
-        _sd.begin();
-        BOOT_STAGE(8);
-        return true;
-    }
-#endif
     if (s_skipBle) {
         // HUMAN SENSING on a board with no PSRAM wants the heap the stack
         // would take. Leaving the screen restarts with Bluetooth back on.
@@ -1249,14 +1109,12 @@ bool DetectionEngine::init() {
     Serial.printf("[boot] heap with Bluetooth up: %lu free, %lu largest\n",
                   (unsigned long)s_bootHeap.bleFree, (unsigned long)s_bootHeap.bleLargest);
 
-#if !defined(TAB5)
     // 4. BT Classic inquiry for skimmer names (best-effort, every 60 s)
     if (esp_bt_controller_get_status() == ESP_BT_CONTROLLER_STATUS_ENABLED) {
         // We don't try to *start* the controller here — NimBLE may have
         // taken it over. The v1.0 implementation is BLE-only for skimmers
         // (advertised name match). Documented in docs/DETECTIONS.md.
     }
-#endif
 #endif  // SQW_BLE
 
     // 5. SD card (best-effort), now that the radios have what they need.
@@ -1875,9 +1733,6 @@ void DetectionEngine::hopChannel() {
     // beacon interval (about 100 ms).
     const uint32_t now = millis();
     if (now - _lastHopMs < _dwellMs) return;
-#if SQW_WIFI_5G
-    if (hop5(now)) return;
-#endif
     {
         // How busy the channel being left was: frames a second, times 16.
         // A visit that ran long (the loop was held up, or the radios were
@@ -1892,13 +1747,7 @@ void DetectionEngine::hopChannel() {
         }
     }
     _lastHopMs = now;
-#if SQW_WIFI_5G
-    const uint8_t left = _wifiChannel;
-#endif
     _wifiChannel = (_wifiChannel % 13) + 1;
-#if SQW_WIFI_5G
-    if (left == 13 && start5(now)) return;
-#endif
     s_chanFrames[_wifiChannel] = 0;
     // Shares: 4 for a channel at least a quarter as busy as the busiest,
     // 2 for one with anything on it, 1 for a silent one. Split 3.9 s.
@@ -1915,70 +1764,6 @@ void DetectionEngine::hopChannel() {
     if (_dwellMs < 120) _dwellMs = 120;
     setSniffChannel(_wifiChannel);
 }
-
-#if SQW_WIFI_5G
-// The 5 GHz slice, between one 2.4 GHz sweep and the next. The busy 5 GHz
-// channels are where the access points and their clients are, so each gets a
-// look every sweep. A silent channel gets one every few sweeps, two at a time
-// in rotation, which is how a new one is found. A slice never runs past
-// 1.5 s, so 2.4 GHz keeps about three quarters of the radio's time.
-//
-// 150 ms is the shortest look: an access point beacons about every 102 ms,
-// so any access point on the channel is heard at least once.
-static const uint16_t SLICE5_MS = 1500, LOOK5_BUSY = 250, LOOK5_QUIET = 150;
-
-bool DetectionEngine::start5(uint32_t now) {
-    if (!s5On || !s5Count) return false;
-    s5Len = 0;
-    uint16_t budget = SLICE5_MS;
-    for (uint8_t b = 1; b <= 28 && budget >= LOOK5_BUSY; b++)
-        if (s5Chan[b] && s5Rate[b]) { s5Slice[s5Len++] = b; budget -= LOOK5_BUSY; }
-    for (uint8_t k = 0, tried = 0; k < 2 && tried < 28 && budget >= LOOK5_QUIET; tried++) {
-        const uint8_t b = s5Next;
-        s5Next = (uint8_t)(s5Next % 28 + 1);
-        if (!s5Chan[b] || s5Rate[b]) continue;
-        s5Slice[s5Len++] = b; budget -= LOOK5_QUIET; k++;
-    }
-    if (!s5Len) return false;
-    s5Pos = 0;
-    const uint8_t b = s5Slice[0];
-    s5Frames[b] = 0;
-    _dwellMs = s5Rate[b] ? LOOK5_BUSY : LOOK5_QUIET;
-    _lastHopMs = now;
-    esp_wifi_set_channel(s5Chan[b], WIFI_SECOND_CHAN_NONE);
-    return true;
-}
-
-// True while the slice still owns the radio. After the last channel it
-// returns false and hopChannel() carries on to channel 1. It leaves
-// _wifiChannel at 0 for that: hopChannel() then scores "channel 0", which
-// nothing counts and nothing reads (every busyness loop runs 1-13), instead
-// of scoring 13 as silent for a visit it never had. 13 was scored when the
-// slice began, and 0 wraps to 1 without starting another slice.
-bool DetectionEngine::hop5(uint32_t now) {
-    if (s5Pos >= s5Len) return false;
-    {
-        const uint8_t b = s5Slice[s5Pos];
-        const uint32_t spent = now - _lastHopMs, f = s5Frames[b];
-        s5Frames[b] = 0;
-        if (spent <= 2u * _dwellMs + 200u) {
-            uint32_t rate = f * 16000u / (spent ? spent : 1);
-            if (rate > 0xFFFFu) rate = 0xFFFFu;
-            // A busy channel that goes quiet decays to silent within a few
-            // looks, and then goes back into the rotation.
-            s5Rate[b] = (uint16_t)(((uint32_t)s5Rate[b] * 3u + rate) / 4u);
-            if (s5Rate[b] < 4) s5Rate[b] = 0;
-        }
-    }
-    if (++s5Pos >= s5Len) { s5Len = 0; s5Pos = 0; _wifiChannel = 0; return false; }
-    const uint8_t b = s5Slice[s5Pos];
-    s5Frames[b] = 0;
-    _dwellMs = s5Rate[b] ? LOOK5_BUSY : LOOK5_QUIET;
-    _lastHopMs = now;
-    esp_wifi_set_channel(s5Chan[b], WIFI_SECOND_CHAN_NONE);
-    return true;
-}
-#endif
 
 void DetectionEngine::clearLog() {
     LogLock lock;
@@ -2541,10 +2326,6 @@ void DetectionEngine::wakeRadios() {
     esp_wifi_start();
 #endif
     sniffOn();
-#if SQW_WIFI_5G
-    s5Len = s5Pos = 0;                           // a slice cut short by the rest is dropped, not scored
-    if (!_wifiChannel) _wifiChannel = 1;
-#endif
     setSniffChannel(_wifiChannel);
     _lastHopMs = millis();                       // the visit starts now, not before the rest
     s_chanFrames[_wifiChannel] = 0;
@@ -2972,14 +2753,6 @@ void DetectionEngine::pushLog(const Detection& d) {
     _latestSeq = _latestSeq + 1;
     _typeCounts[(uint8_t)d.type]++;
     if (d.channel == 0 && (uint8_t)d.type < SpamWatch::TYPES) _newBle[(uint8_t)d.type]++;
-#if SQW_WIFI_5G
-    // A new row from 5 GHz, on the console: the one catch no other board can
-    // make, and otherwise only visible as a channel number on the SD card.
-    // WiFi rows come from loop() (processWiFiQ), never the Bluetooth task.
-    if (d.channel > 14)
-        Serial.printf("[5g] new %s %02x:%02x:%02x:%02x:%02x:%02x on ch %u, %d dBm\n", detectionTypeName(d.type),
-                      d.mac[0], d.mac[1], d.mac[2], d.mac[3], d.mac[4], d.mac[5], (unsigned)d.channel, (int)d.rssi);
-#endif
 #if SQW_WIFI_HOSTED
     // Every new row, on the console: this board's rows all come from loop()
     // (the C6's frames are parsed there), never from a radio task, so the
@@ -3038,17 +2811,8 @@ void DetectionEngine::drainBlackBox(uint32_t now) {
     // every four. The ring only holds eighteen hundred sightings, so nothing
     // real is lost by capping it -- and a crowded festival stops wearing the
     // flash out at a hundred times the rate an ordinary day does.
-#if defined(CROWPANEL7)
-    // Sparser still on the CrowPanel, for the reason in saveLifetime(): each
-    // record is a flash write and a visible step. Two in a burst, then one
-    // every thirty seconds; the queue holds the rest and the ring keeps the
-    // same eighteen hundred sightings either way.
-    static const uint8_t  BURST = 2;
-    static const uint32_t EVERY = 30000;
-#else
     static const uint8_t  BURST = 6;
     static const uint32_t EVERY = 3000;
-#endif
     static uint8_t  tokens = BURST;
     static uint32_t filled = 0;
     if (!filled) filled = now;

@@ -10,11 +10,7 @@
 #include <stdlib.h>
 #include <esp_heap_caps.h>
 static void* bigAlloc(size_t n) {
-#if defined(BOARD_HAS_PSRAM)
-    return heap_caps_calloc(1, n, MALLOC_CAP_SPIRAM);
-#else
     return calloc(1, n);   // the emulator
-#endif
 }
 
 namespace Vitals {

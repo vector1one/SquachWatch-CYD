@@ -128,17 +128,6 @@ namespace Settings {
     bool       colorChecked();
     void       markColorChecked();
 
-#if defined(TAB5)
-    // The Tab5's SCREEN CHECK (main.cpp, runTab5ScreenCheck): whether the
-    // picture is turned half a turn (some units show ours upside down), and
-    // whether the check has been finished. Both survive a reboot.
-    bool       tab5Flip();
-    void       setTab5Flip(bool on);
-    bool       tab5Checked();
-    void       markTab5Checked();
-    void       resetTab5Check();    // forget the answer and the flip: the check runs again
-#endif
-
     // Whether the RSSI/confidence primer (see DetectionInfo::
     // rssiConfidencePrimer()) has ever been shown -- gates it to
     // appear exactly once, the first time anyone taps MORE INFO on a
@@ -242,12 +231,6 @@ namespace Settings {
     // real are the backlight, the idle frame rate, and the core clock.
     bool       powerSaver();
     void       togglePowerSaver();
-#if SQW_WIFI_5G
-    // 5 GHz scanning, on a board whose chip has it: BAND BOTH (on, the
-    // default) or BAND 2 on the console. See hop5() in detection.cpp.
-    bool       wifi5();
-    void       setWifi5(bool on);
-#endif
 
     // Seconds of no touch before the backlight drops to dimLevel(). 0 = never.
     uint16_t   screenTimeoutSec();
@@ -373,124 +356,6 @@ namespace Settings {
     void        cycleSoundMode();
     uint8_t     soundVolume();                    // 0..100
     void        adjustSoundVolume(int8_t delta);  // clamps, persists
-
-    // ---- LORA ------------------------------------------------------------
-    // The wireless slot: OFF, FOCUS on one profile, or SURVEY over the band
-    // (Lora::Mode's values), and which profile FOCUS parks on (an index into
-    // lora_profiles.cpp's table). Only the CrowPanel 7 shows the rows; the
-    // values are kept everywhere, like the buzzer's.
-    uint8_t     loraMode();
-    void        cycleLoraMode();
-    // Which band plan the sniffer listens to: 0 AUTO (the Americas' time
-    // zones get US 915, everywhere else EU 868), 1 EU, 2 US. Read at boot.
-    // The watch's LORA row: 0 OFF, 1 MESHTASTIC, 2 MESHCORE, 3 BOTH (the
-    // default: the radio takes turns between the two). Applied by
-    // Lora::applyListen().
-    uint8_t     loraListen();
-    void        setLoraListen(uint8_t v);   // 0 off, 1 Meshtastic, 2 MeshCore, 3 both, 4 LoRaWAN
-    void        cycleLoraListen();
-    const char* loraListenName();
-    // LORA TX (the T-Deck): what the chats' compose line sends at. 0 = off,
-    // else dBm. Off by default: a sniffer that talks is opt-in.
-    uint8_t     loraTxDbm();
-    void        cycleLoraTx();         // OFF -> 10 dBm -> 20 dBm -> 22 dBm -> OFF
-    const char* loraTxName();
-    uint8_t     loraRegion();
-    void        setLoraRegion(uint8_t r);
-    uint8_t     loraFocus();
-    void        setLoraFocus(uint8_t ix);
-
-    // ONLINE LOOKUPS: whether this board may ask a public service about a node
-    // it heard. Four switches, not one, because a master alone cannot say
-    // "aircraft yes, callsigns no" -- which is the setting a careful operator
-    // actually wants. All four default OFF, and that is the one place this
-    // differs in shape from updateCheck() below: that switch talks to
-    // first-party infrastructure about THIS board and defaults ON, these talk
-    // to third parties about OTHER PEOPLE. What each one sends, and the
-    // measured harm behind the default, is in include/lora_enrich.h.
-    //
-    // The fourth is a different KIND of request and still defaults off. The
-    // MeshCore adverts feed sends a row count and nothing else -- no key, no
-    // prefix, no name, nothing about what this board heard (include/lora_feed.h)
-    // -- so it is the one source here that cannot betray anything even in
-    // principle. It is off by default anyway: this board does not join a
-    // network unasked, whatever the request would have said.
-    bool        loraLookups();           // the master
-    void        toggleLoraLookups();
-    bool        loraLookupCall();        // hamrig.com, for APRS and MeshCom callsigns
-    void        toggleLoraLookupCall();
-    bool        loraLookupOgn();         // the OGN device database, for FANET
-    void        toggleLoraLookupOgn();
-    bool        loraLookupFeed();        // meshcore.df0x.de recent adverts, to name MeshCore rows
-    void        toggleLoraLookupFeed();
-
-    // The LORA SETTINGS page's own (the T-Deck, from the LORA page's SET).
-    // The name both networks see, typed on the keyboard, and Meshtastic's
-    // four-character short name. "" for either means the default -- the squad
-    // nickname, and SQWT or its first four (include/lora_myname.h) -- and is
-    // what an untouched board has. Keys "loraName" and "loraShort".
-    const char* loraName();
-    void        setLoraName(const char* n);      // cleaned (lora_myname.h); "" or null clears
-    const char* loraShortName();
-    void        setLoraShortName(const char* n);
-    // ANNOUNCE NAME: the Meshtastic NodeInfo before a text. ON by default.
-    // Key "loraAnnc".
-    bool        loraAnnounce();
-    void        toggleLoraAnnounce();
-    // SQUACHWATCH DETECTIONS: 0 ON (the default), 1 OFF ON LORA PAGE (WiFi and
-    // Bluetooth rest while the LORA page, its settings or the chats are up),
-    // 2 OFF (rest everywhere, until switched back). main.cpp's
-    // loraRadioTick() does the resting. Key "loraDet".
-    uint8_t     loraDetect();
-    void        cycleLoraDetect();               // ON -> OFF ON LORA PAGE -> OFF -> ON
-    const char* loraDetectName();
-    // ON-SCREEN DETECTIONS: whether a catch may pop the ALERT card (and its
-    // sound) over the LORA page, its settings or the chats. ON by default;
-    // OFF still catches, logs and counts. Key "loraAlrt".
-    bool        loraAlerts();
-    void        toggleLoraAlerts();
-    // HOPS: the hop limit (and hop start) on every Meshtastic frame this board
-    // sends, texts and the NodeInfo. 1-7, 3 by default. Key "loraHops".
-    uint8_t     loraHops();
-    void        cycleLoraHops();                 // 3 -> 4 ... 7 -> 1 ... 3
-    // MESSAGE SOUND: the ding (T-Deck) or buzz (watch) for a new LoRa chat
-    // message. ON by default. Key "loraMsgSnd".
-    bool        loraMsgSound();
-    void        toggleLoraMsgSound();
-    // MESHTASTIC PRESET: the preset Meshtastic is listened to and sent on, by
-    // name ("MediumFast"), so it means the same in EU 868 and US 915. "" is
-    // the default, LongFast. Found in the band plan by Lora::meshPresetFind.
-    // Key "loraMtPre".
-    const char* loraMtPreset();
-    void        setLoraMtPreset(const char* name);
-    // The CHANNEL CHIP on the T-Deck's compose lines: which channel each
-    // network's texts go out on, by NAME ("#hiking", "RidgeCrew"), never by
-    // index -- an index shifts when a channel above it is removed on the
-    // CHANNELS page, and a send that slid onto the neighbouring channel is the
-    // one mistake a picker must not make. "" is the default (Meshtastic: the
-    // preset's own channel; MeshCore: Public) and is the absence of the key.
-    // Lora::Chan::txPick (include/lora_channels.h) turns it into a channel and
-    // falls back to the default when the name is gone. Keys "loraTxChMt" and
-    // "loraTxChMc".
-    const char* loraTxChan(bool meshcore);
-    void        setLoraTxChan(bool meshcore, const char* name);
-
-    // The channel keys the two mesh decoders hold, as one opaque blob. The
-    // record format is Lora::Chan's business (include/lora_channels.h); this
-    // is only the NVS entry, so that the store stays the one place that talks
-    // to Preferences.
-    //
-    // ONE entry for the whole list, for the reason the egg-hunt progress is
-    // packed into one: thirty channels would be thirty entries in a store
-    // with a few hundred free, and a channel list is not what that budget is
-    // for. Key "loraChans" -- 9 characters, inside NVS's limit of 15, and no
-    // other key in settings.cpp begins with those letters.
-    size_t      loraChannels(uint8_t* out, size_t cap);        // bytes read; 0 = nothing stored
-    // n == 0 removes the entry. False when the store would not take it -- a
-    // full NVS partition, say. That has to be reported rather than swallowed:
-    // a write that silently fails is a board that silently forgets its keys
-    // again, which is the whole bug this entry exists to fix.
-    bool        setLoraChannels(const uint8_t* rec, size_t n);
 
     // ---- STATUS LIGHT ----------------------------------------------------
     // The RGB LED on the back of the 2.8" CYD. See status_light.h for the

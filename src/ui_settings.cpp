@@ -5,9 +5,6 @@
 #include <stdlib.h>     // getenv: the emulator's SQUACHSIM_SPEAKER
 #endif
 #include "wardrive.h"
-#if SQUACH_LORA
-#include "ui_lorachat.h"
-#endif
 #include "ota_core.h"
 #include "ota_wifi.h"
 #include "theme.h"
@@ -24,7 +21,6 @@
 #include "alert_skin.h" // the ALERT CARD page's style names
 #include "pet.h"        // Pet::drawSampleBalloon(), the same
 #include "clock.h"      // LAST UPLOAD's date
-#include "wigle_up.h"   // the WARDRIVE page's upload rows
 #include "encounters.h" // the FIELD JOURNAL page
 #include <Arduino.h>
 
@@ -64,41 +60,12 @@ static uint8_t s_dexCaught = 0;
 // has turned off) are filtered out by visibleRows() below rather than
 // removed here, so their SettingsRow values stay stable regardless of
 // which mode is active.
-#if defined(FREENOVE_S3) || defined(FREENOVE_S3_35) || defined(MARAUDER_V8) || defined(TDECK_PLUS) || defined(MEOWKIT)
-void boardBatteryLine(char* out, size_t n);    // main.cpp: the divider on GPIO9
-#endif
-#if defined(TWATCH_S3)
-void twatchBatteryLine(char* out, size_t n);   // main.cpp, where the power chip lives
-uint8_t twatchGpsState();                      // main.cpp: 0 off, 1 starting, 2 no fix, 3 fix
-int  twatchChipC();                            // main.cpp: the chip's temperature, cached
-#endif
 
 static const SettingsRow ALL_ROWS[] = {
-#if defined(TWATCH_S3)
-    // The watch's own page, first: what only a watch has to think about grew
-    // to ten rows, so the main list carries one row that opens it.
-    SettingsRow::WATCH_SETTINGS,
-#endif
-#if defined(STICKS3)
-    // TERMINAL MODE has its own button everywhere else (MODE, bottom right);
-    // the StickS3's is FOB, so its way in stays here.
-    SettingsRow::BORING_MODE,
-#endif
     SettingsRow::CONFIDENCE, SettingsRow::AUTO_QUIET,
-#if defined(CROWPANEL7)
-    // Beside ALERT FILTER and AUTO SNOOZE because it is about alerts: one
-    // switch, not a page of knobs like the light. Compiled only for the
-    // board with a buzzer, so the emulator (no board macro) never lists it.
-    SettingsRow::BUZZER,
-#endif
 #if SQW_SOUND_ROWS
     // The speaker, in the buzzer's seat: what it announces, then how loud.
     SettingsRow::SOUND, SettingsRow::SOUND_VOLUME,
-#endif
-#if SQW_WIFI_5G
-    // What the sniffer listens to, beside what it does with what it hears.
-    // Only on a chip that has 5 GHz, so every other board's list is as it was.
-    SettingsRow::WIFI_BANDS,
 #endif
     SettingsRow::DETECTION_FILTER,
     // The owner's own WiFi names, between what the board filters out and
@@ -110,18 +77,10 @@ static const SettingsRow ALL_ROWS[] = {
     // (the detector paused while HUMAN SENSING is up).
     SettingsRow::SENSING,
 #endif
-#if defined(CARDPUTER_ADV)
-    SettingsRow::EXT_SCREEN,
-#endif
     // APPEARANCE opens the display page -- see APPEARANCE_ROWS. It sat at the
     // very top of this list, which put it under the first thumb that opened
     // the screen and got pressed by accident. Down here with SQUACHMESH it is
     // beside the other row that opens a page rather than changing a value.
-#if defined(SQW_SMALL)
-    // The small boards keep PET out here, not a page down: it is the one
-    // switch for the companion, which is OFF until someone picks one.
-    SettingsRow::PET,
-#endif
     SettingsRow::APPEARANCE,
 #if SQUACH_MESH
     // One row, not two: NAME moved inside the SquachMesh menu, which is a
@@ -137,9 +96,7 @@ static const SettingsRow ALL_ROWS[] = {
 #if SQUACH_MESH
     SettingsRow::JOURNAL,   // random encounters: who has turned up, and how often they roll
 #endif
-#if !defined(STICKS3)   // the StickS3 has FOB MODE on the main screen in its place
     SettingsRow::DESK_MODE,
-#endif
     SettingsRow::POWER_SAVER,
 #if defined(CYD_GPS)
     SettingsRow::WARDRIVE_PAGE,    // WARDRIVE and what it is doing; opens the WARDRIVE page
@@ -147,9 +104,7 @@ static const SettingsRow ALL_ROWS[] = {
 #if defined(ESP32) && !defined(TWATCH_S3)
     SettingsRow::CHARGE_MODE,
 #endif
-#if !defined(STICKS3)   // a fob that keeps no log has nothing to lock, and a PIN on two buttons is misery
     SettingsRow::SECURITY,
-#endif
     // CALIBRATE, CHECK COLORS, DIAGNOSTICS and RESET STATS moved behind the
     // SYSTEM row -- see SYSTEM_ROWS. They are the four you touch once a year,
     // and they were sitting below everything you actually adjust.
@@ -167,9 +122,7 @@ static const SettingsRow APPEARANCE_ROWS[] = {
     // change, and they were a scroll away on the main list. AURA only
     // appears once it has been earned; see buildDisplayList().
     SettingsRow::SQUACHY_SIZE, SettingsRow::OUTFIT,
-#if !defined(SQW_SMALL)   // on the main list there, where it can be found
     SettingsRow::PET,
-#endif
     SettingsRow::SHADES_COLOR, SettingsRow::BANTER, SettingsRow::AURA,
 #if SQUACH_MESH
     // Who turns up on his screen: the dice, here as well as on the FIELD
@@ -184,11 +137,9 @@ static const SettingsRow APPEARANCE_ROWS[] = {
     SettingsRow::STATUS_LIGHT,
     // How big the words are, on a page of its own.
     SettingsRow::FONTS,
-#if !defined(SQW_SMALL) && !defined(TWATCH_S3)
     // The alert card's window: a page of its own. Not on the boards whose
     // screens are too small for a window -- they always draw TRAIL.
     SettingsRow::ALERT_CARD,
-#endif
 };
 
 // The ALERT CARD page: which window (STYLE opens a live card to step through
@@ -218,14 +169,7 @@ static const uint8_t JOURNAL_ROWS_N = sizeof(JOURNAL_ROWS) / sizeof(JOURNAL_ROWS
 // squachwatch.com on the rest.
 static const SettingsRow WD_ROWS[] = {
     SettingsRow::WATCH_WARDRIVE, SettingsRow::WD_GPS, SettingsRow::WD_COUNT, SettingsRow::WD_KEPT,
-#if defined(CARDPUTER_ADV) && defined(CYD_GPS)
-    SettingsRow::WARDRIVE_SOUND,
-#endif
-#if SQW_WIGLE_UPLOAD
-    SettingsRow::WD_UPLOAD, SettingsRow::WD_AUTO, SettingsRow::WD_KEY, SettingsRow::WD_LAST,
-#else
     SettingsRow::WD_WEB,
-#endif
 };
 static const uint8_t WD_ROWS_N = sizeof(WD_ROWS) / sizeof(WD_ROWS[0]);
 #endif
@@ -254,43 +198,16 @@ static Settings::FontKind fontKindFor(SettingsRow r) {
     }
 }
 
-#if defined(TWATCH_S3)
-// The WATCH SETTINGS page: the battery first (a reading), then the knobs that
-// decide how long it lasts, then the buzz, then the tools.
-static const SettingsRow WATCH_ROWS[] = {
-    SettingsRow::WATCH_BATTERY, SettingsRow::WARDRIVE_PAGE, SettingsRow::WATCH_QUIET_TAGS,
-#if SQUACH_LORA
-    SettingsRow::WATCH_LORA_CHATS, SettingsRow::WATCH_LORA,
-#endif
-    SettingsRow::WATCH_RADIO, SettingsRow::WATCH_LISTEN,
-    SettingsRow::WATCH_IDLE_CPU, SettingsRow::WATCH_BUZZ,
-    SettingsRow::WATCH_TEMP,
-};
-static const uint8_t WATCH_ROWS_N = sizeof(WATCH_ROWS) / sizeof(WATCH_ROWS[0]);
-#endif
-
 // The SYSTEM page: the rarely-needed machinery, off the main list.
 static const SettingsRow SYSTEM_ROWS[] = {
     SettingsRow::PRIVACY,
-#if defined(FREENOVE_S3) || defined(FREENOVE_S3_35) || defined(MARAUDER_V8) || defined(TDECK_PLUS) || defined(WS_C5_35) || defined(MEOWKIT)
-    SettingsRow::BOARD_BATTERY,
-#endif
-#if SQUACH_LORA && defined(TDECK_PLUS)
-    // The T-Deck's LoRa radio: the watch's two rows, on the page it has, and
-    // its own LORA TX (it has a keyboard to type with).
-    SettingsRow::WATCH_LORA_CHATS, SettingsRow::WATCH_LORA, SettingsRow::LORA_TX,
-#endif
 #if defined(ESP32) && !defined(TWATCH_S3)
     SettingsRow::LAST_RUN,
 #endif
-#if !defined(SQW_SMALL)   // no touch panel to calibrate on the StickS3 or the Cardputer
     SettingsRow::CALIBRATE,
-#endif
     SettingsRow::CHECK_COLORS,
     SettingsRow::DIAGNOSTICS, SettingsRow::UPDATE_FIRMWARE, SettingsRow::UPDATE_CHECK,
-#if !defined(STICKS3)   // no WiFi password on two buttons: the StickS3 updates over Bluetooth
     SettingsRow::WIFI_NETWORKS,
-#endif
     SettingsRow::RESET_STATS,
 };
 static const uint8_t SYSTEM_ROWS_N = sizeof(SYSTEM_ROWS) / sizeof(SYSTEM_ROWS[0]);
@@ -317,9 +234,6 @@ static const uint8_t APPEARANCE_ROWS_N = sizeof(APPEARANCE_ROWS) / sizeof(APPEAR
 static const uint8_t LIST_MAX_N = APPEARANCE_ROWS_N > ALL_ROWS_N ? APPEARANCE_ROWS_N : ALL_ROWS_N;
 static_assert(SYSTEM_ROWS_N <= LIST_MAX_N, "the display list is sized off LIST_MAX_N");
 static_assert(DESK_ROWS_N <= LIST_MAX_N, "the display list is sized off LIST_MAX_N");
-#if defined(TWATCH_S3)
-static_assert(WATCH_ROWS_N <= LIST_MAX_N, "the display list is sized off LIST_MAX_N");
-#endif
 // Kept as a thin shim over s_page so nothing that reads it has to change.
 #define s_appearance (s_page == SettingsPage::APPEARANCE)
 
@@ -363,9 +277,6 @@ static RowGroupId groupFor(SettingsRow r) {
         case SettingsRow::WATCH_WARDRIVE: case SettingsRow::WD_GPS: case SettingsRow::WD_COUNT:
         case SettingsRow::WD_KEPT: case SettingsRow::WD_UPLOAD: case SettingsRow::WD_AUTO:
         case SettingsRow::WD_KEY: case SettingsRow::WD_LAST: case SettingsRow::WD_WEB:
-#if defined(CARDPUTER_ADV)
-        case SettingsRow::WARDRIVE_SOUND:
-#endif
             if (s_page == SettingsPage::WARDRIVE) return RowGroupId::WARDRIVE;
             break;
         case SettingsRow::ENCOUNTERS:
@@ -445,15 +356,9 @@ static RowGroupId groupFor(SettingsRow r) {
         case SettingsRow::BORING_MODE:
         case SettingsRow::CONFIDENCE:
         case SettingsRow::AUTO_QUIET:
-#if defined(CROWPANEL7)
-        case SettingsRow::BUZZER:
-#endif
 #if SQW_SOUND_ROWS
         case SettingsRow::SOUND:
         case SettingsRow::SOUND_VOLUME:
-#endif
-#if SQW_WIFI_5G
-        case SettingsRow::WIFI_BANDS:
 #endif
         case SettingsRow::DETECTION_FILTER:
         case SettingsRow::MY_ALERTS:
@@ -489,11 +394,7 @@ static const char* groupName(RowGroupId g) {
         case RowGroupId::ALERTS:     return "ALERT CARD";
         case RowGroupId::WARDRIVE:   return "WARDRIVE";
         case RowGroupId::JOURNAL:    return "FIELD JOURNAL";
-#if defined(TDECK_PLUS)
-        case RowGroupId::WATCH:      return "LORA";    // the T-Deck has the watch's LoRa rows and nothing else of the watch's
-#else
         case RowGroupId::WATCH:      return "WATCH";
-#endif
         default:                     return "SYSTEM";
     }
 }
@@ -543,9 +444,6 @@ static uint8_t buildDisplayList(DisplayItem* out) {
 #endif
 #if SQUACH_MESH
     else if (s_page == SettingsPage::JOURNAL) { src = JOURNAL_ROWS; srcN = JOURNAL_ROWS_N; }
-#endif
-#if defined(TWATCH_S3)
-    else if (s_page == SettingsPage::WATCH)  { src = WATCH_ROWS;     srcN = WATCH_ROWS_N; }
 #endif
     // The tracking rows come first on the main page, and only when a target is
     // actually set -- the whole point is that a watch stops being invisible.
@@ -676,11 +574,7 @@ static int maxScroll(const DisplayItem* items, uint8_t n,
 static void rowPanel(TFT_eSPI& t, int w, int y, int hgt);   // below, with the other rows
 // The preview: a box with a sample of the kind moved last, drawn by the same
 // code that draws the real thing, so what it shows is what the screens get.
-#if defined(SQW_SMALL)
-static const char* const PREVIEW_TEXT = "Squachy spotted a tracker tagging along. Pick a row to see where it went.";
-#else
 static const char* const PREVIEW_TEXT = "Squachy spotted a tracker tagging along. Tap a row to see where it went.";
-#endif
 static const char* const PREVIEW_SAY  = "Like this?";
 static const char* const PREVIEW_PET  = "Me next!";
 static const int PREVIEW_CAP = 12;    // the "PREVIEW" caption's rows
@@ -916,16 +810,9 @@ struct ConfirmText {
     const char* verb;     // the button that goes through with it
 };
 static const ConfirmText CONFIRMS[] = {
-#if defined(TAB5)
-    // On the Tab5 the row is the SCREEN CHECK: the touch and which way up.
-    { SettingsRow::CALIBRATE, "SCREEN CHECK?",
-      "Checks the touch and which",
-      "way up the picture is.", "CHECK" },
-#else
     { SettingsRow::CALIBRATE, "RECALIBRATE?",
       "Replaces the touch calibration",
       "you are using right now.", "CALIBRATE" },
-#endif
     // The second line is the part worth stopping for. Outfits earned by
     // detection count are gated on the lifetime total, so zeroing it takes
     // them away again; the ones earned by finding something are not, and
@@ -1046,9 +933,6 @@ void uiSettingsOpenPage(SettingsPage p) {
 SettingsPage uiSettingsCurrentPage() { return s_page; }
 SettingsPage uiSettingsParentPage() {
     if (s_page == SettingsPage::FONTS || s_page == SettingsPage::ALERT_CARD) return SettingsPage::APPEARANCE;
-#if defined(TWATCH_S3)
-    if (s_page == SettingsPage::WARDRIVE) return SettingsPage::WATCH;   // its row is on WATCH SETTINGS
-#endif
     return SettingsPage::MAIN;
 }
 
@@ -1376,27 +1260,12 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
         case SettingsRow::AUTO_QUIET:
             label = "AUTO SNOOZE"; value = Settings::autoQuietLabel();
             break;
-#if defined(CROWPANEL7)
-        case SettingsRow::BUZZER:
-            // NEW ONLY rather than ON: the value says what the switch does,
-            // the way AT BOOT and AFTER 5 do, so nobody expects a beep per
-            // alert. The rules are in crowpanel7_buzzer.h.
-            label = "BUZZER"; value = Settings::buzzerOn() ? "NEW ONLY" : "OFF";
-            break;
-#endif
 #if SQW_SOUND_ROWS
         case SettingsRow::SOUND:
             // ALERTS is a new device, a watch-list hit and a low battery; ALL
             // adds the squad, the throws, the pets and the lamp's cable. The
             // rules are in sound.h.
             label = "SOUND"; value = Settings::soundModeName();
-            break;
-#endif
-#if SQW_WIFI_5G
-        case SettingsRow::WIFI_BANDS:
-            // Short values: the label and its value share 240px in portrait
-            // at size 2, the squeeze TYPE FILTER below is named for.
-            label = "WIFI BANDS"; value = Settings::wifi5() ? "2.4+5" : "2.4";
             break;
 #endif
         case SettingsRow::DETECTION_FILTER:
@@ -1425,68 +1294,9 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
             snprintf(valBuf, valBufN, "%u", (unsigned)IgnoreList::count());
             value = valBuf;
             break;
-#if defined(FREENOVE_S3) || defined(FREENOVE_S3_35) || defined(MARAUDER_V8) || defined(TDECK_PLUS) || defined(MEOWKIT)
-        case SettingsRow::BOARD_BATTERY:
-            label = "BATTERY"; boardBatteryLine(valBuf, valBufN); value = valBuf;
-            break;
-#endif
-#if defined(TWATCH_S3)
-        case SettingsRow::WATCH_BATTERY:
-            label = "BATTERY"; twatchBatteryLine(valBuf, valBufN); value = valBuf;
-            break;
-        case SettingsRow::WATCH_RADIO:
-            label = "RADIOS"; value = Settings::radioDutyName(Settings::radioDutyRaw());
-            break;
-        case SettingsRow::WATCH_LISTEN:
-            label = "BLE LISTEN"; snprintf(valBuf, valBufN, "%u%%", (unsigned)Settings::bleListenRaw()); value = valBuf;
-            break;
-        case SettingsRow::WATCH_IDLE_CPU:
-            label = "SLEEP CPU"; snprintf(valBuf, valBufN, "%u MHz", (unsigned)Settings::idleCpuMhzRaw()); value = valBuf;
-            break;
-        case SettingsRow::WATCH_BUZZ:
-            label = "BUZZ"; value = Settings::buzzModeName();
-            break;
-        case SettingsRow::WATCH_SETTINGS:
-            label = "WATCH SETTINGS"; value = ">";
-            break;
-        case SettingsRow::WATCH_TEMP:
-            label = "CHIP TEMP"; snprintf(valBuf, valBufN, "%d C", twatchChipC()); value = valBuf;
-            break;
-        case SettingsRow::WARDRIVE_PAGE:
-        case SettingsRow::WATCH_WARDRIVE: {
-            // OFF, or what it is doing: finding the GPS, waiting for a fix, or
-            // logging, with how many sightings are kept.
-            label = "WARDRIVE";
-            const uint8_t g = twatchGpsState();
-            if (!Wardrive::enabled())  value = "OFF";
-            else if (g == 4)           value = "GPS RESTING";
-            else if (g <= 1)           value = "GPS STARTING";
-            else if (g == 2)           value = "NO FIX YET";
-            else { snprintf(valBuf, valBufN, "ON  %lu", (unsigned long)Wardrive::count()); value = valBuf; }
-            break;
-        }
-        case SettingsRow::WATCH_QUIET_TAGS:
-            label = "TAGS + RINGS"; value = Settings::quietTrackers() ? "LOG ONLY" : "ALERT";
-            break;
-#endif
         // The LoRa rows: the watch's and the T-Deck's (the T-Deck lists them on
         // its SYSTEM page), so outside the watch-only block above -- inside it
         // they fell through to "?" on the T-Deck (2026-10-13).
-#if SQUACH_LORA
-        case SettingsRow::WATCH_LORA:
-            label = "LORA"; value = Settings::loraListenName();
-            break;
-        case SettingsRow::WATCH_LORA_CHATS: {
-            label = "LORA CHATS";
-            const uint16_t u = uiLoraChatUnread();
-            if (u) { snprintf(valBuf, valBufN, "%u NEW", (unsigned)u); value = valBuf; }
-            else value = "OPEN";
-            break;
-        }
-        case SettingsRow::LORA_TX:
-            label = "LORA TX"; value = Settings::loraTxName();
-            break;
-#endif
 #if defined(CYD_GPS)
         case SettingsRow::WARDRIVE_PAGE:
         case SettingsRow::WATCH_WARDRIVE:
@@ -1496,22 +1306,12 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
                 case Wardrive::SdState::OFF:             value = "OFF"; break;
                 case Wardrive::SdState::NO_CARD:         value = "NO CARD"; break;
                 case Wardrive::SdState::LOW_MEMORY:      value = "LOW MEMORY"; break;
-#if defined(CARDPUTER_ADV)
-                // Why it is waiting: NO GPS, FINDING 3 SATS.
-                case Wardrive::SdState::WAITING_FOR_FIX: value = Gnss::status(millis(), valBuf, valBufN); break;
-#else
                 case Wardrive::SdState::WAITING_FOR_FIX: value = "WAITING FOR FIX"; break;
-#endif
                 case Wardrive::SdState::LOGGING:
                     snprintf(valBuf, valBufN, "ON  %lu", (unsigned long)Wardrive::written());
                     value = valBuf;
                     break;
             }
-            break;
-#endif
-#if defined(CARDPUTER_ADV) && defined(CYD_GPS)
-        case SettingsRow::WARDRIVE_SOUND:
-            label = "WARDRIVE SOUND"; value = Wardrive::soundOn() ? "ON" : "OFF";
             break;
 #endif
 #if SQUACH_MESH
@@ -1564,17 +1364,7 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
         // ---- the WARDRIVE page ----------------------------------------------
         case SettingsRow::WD_GPS:
             label = "GPS";
-#if defined(TWATCH_S3)
-            {
-                const uint8_t g = twatchGpsState();
-                if (g == 0)      value = "OFF";
-                else if (g == 4) value = "RESTING";
-                else if (g == 1) value = "STARTING";
-                else             value = Gnss::status(millis(), valBuf, valBufN);
-            }
-#else
             value = Gnss::status(millis(), valBuf, valBufN);
-#endif
             break;
         case SettingsRow::WD_COUNT:
             label = "THIS DRIVE";
@@ -1594,37 +1384,10 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
             value = valBuf;
 #endif
             break;
-#if SQW_WIGLE_UPLOAD
-        case SettingsRow::WD_UPLOAD:
-            label = WigleUp::busy() ? "UPLOADING" : "UPLOAD NOW";
-            value = WigleUp::status(valBuf, valBufN);
-            break;
-        case SettingsRow::WD_AUTO:
-            label = "AUTO UPLOAD"; value = WigleUp::autoOn() ? "ON CHARGER" : "OFF";
-            break;
-        case SettingsRow::WD_KEY:
-            label = "WIGLE KEY";
-            if (WigleUp::hasKey()) value = WigleUp::keyName()[0] ? WigleUp::keyName() : "SET";
-            else value = "SET IT AT SQUACHWATCH.COM";
-            break;
-        case SettingsRow::WD_LAST: {
-            label = "LAST UPLOAD";
-            const uint32_t at = WigleUp::lastEpoch();
-            if (!at) value = "NEVER";
-            else {
-                char when[24];
-                Clock::formatEpochStamp(at, when, sizeof when);
-                snprintf(valBuf, valBufN, "%s  %lu", when, (unsigned long)WigleUp::lastRows());
-                value = valBuf;
-            }
-            break;
-        }
-#else
         case SettingsRow::WD_WEB:
             label = "UPLOAD";
             value = "AT SQUACHWATCH.COM";
             break;
-#endif
 #endif
         case SettingsRow::EXT_SCREEN:
             label = "EXT SCREEN"; value = Settings::extScreen() ? "ON" : "OFF";
@@ -1659,11 +1422,7 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
             label = "SECURITY"; value = Security::enabled() ? "PIN ON" : "OFF";
             break;
         case SettingsRow::CALIBRATE:
-#if defined(TAB5)
-            label = "SCREEN CHECK";
-#else
             label = "CALIBRATE TOUCH";
-#endif
             break;
         case SettingsRow::CHECK_COLORS:
             label = "CHECK COLORS";

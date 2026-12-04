@@ -21,36 +21,7 @@ static_assert(sizeof(BlackBox::BattRecord) == 64, "BattRecord must be one 64-byt
 namespace BlackBox {
 namespace {
 
-#if (defined(SQW_S3) && !defined(SQW_FLASH_8MB)) || defined(CROWPANEL7)   // the 8 MB S3 boards take the Marauder's table, below
-const uint32_t BASE    = 0x810000;   // the gap after app1; partitions_twatch.csv (both SQW_S3 boards) and partitions_crowpanel7.csv, the same 16 MB shape
-// The two C5 boards have tables of their own, and the CYDs' 0x3D0000 sits
-// inside an app slot on both (app0 on the NM-CYD-C5's, app1 on the Marauder
-// V8's): regionFree() saw it and kept the black box off, so neither board
-// had one (found drawing the partition tables, 2026-10-12).
-#elif defined(MARAUDER_V8)
-const uint32_t BASE    = 0x710000;   // the gap after app1; see partitions_ota_8mb.csv
-#elif defined(SQW_FLASH_8MB) && BB_ON_DEVICE
-// The StickS3 and Cardputer ADV moved from the CYDs' table to
-// partitions_ota_8mb.csv on 2026-12-02. A board that took that firmware over
-// the air still has the old table, and its LOG and crash history at the old
-// address, so the black box stays there until a USB install brings the new
-// table. Read from the table rather than assumed: app1 ending at 0x3D0000 is
-// the old one. Looked up once, on first use, not while the program starts.
-uint32_t baseAddr() {
-    static uint32_t b = 0;
-    if (!b) {
-        const esp_partition_t* p = esp_partition_find_first(ESP_PARTITION_TYPE_APP,
-                                                            ESP_PARTITION_SUBTYPE_APP_OTA_1, nullptr);
-        b = (p && p->address + p->size <= 0x3D0000) ? 0x3D0000 : 0x710000;
-    }
-    return b;
-}
-#define BASE baseAddr()
-#elif defined(NM_CYD_C5) || defined(TAB5)
-const uint32_t BASE    = 0xC20000;   // the free space after coredump; see partitions_ota_16mb.csv (the Tab5 takes the same table)
-#else
 const uint32_t BASE    = 0x3D0000;   // the gap after app1; see partitions_ota.csv
-#endif
 const uint32_t SECTOR  = 4096;
 const uint8_t  SECTORS = 32;
 const uint32_t SIZE    = SECTORS * SECTOR;
@@ -232,15 +203,7 @@ struct Ring {
 };
 
 Ring s_boots(KIND_BOOT, 0, 2);
-#if defined(TWATCH_S3)
-// Six sectors of battery samples: 378 of them, two and a half days at one
-// every ten minutes. Taken from the detection ring, which the watch's black
-// box starts empty anyway.
-Ring s_dets (KIND_DET, 2, 24);
-Ring s_batt (KIND_BATT, 26, 6);
-#else
 Ring s_dets (KIND_DET, 2, 30);
-#endif
 bool     s_ready     = false;
 uint16_t s_bootNo    = 1;
 uint16_t s_detKept   = 0;
@@ -280,9 +243,6 @@ bool begin() {
     if (!regionFree()) return false;
     s_boots.scan();
     s_dets.scan();
-#if defined(TWATCH_S3)
-    s_batt.scan();
-#endif
     s_ready = true;
 
     uint16_t newest = 0;
@@ -325,28 +285,11 @@ uint16_t bootNumber()     { return s_bootNo; }
 uint16_t detectionsKept() { return s_detKept; }
 
 void noteBattery(BattRecord& r) {
-#if defined(TWATCH_S3)
-    if (!s_ready) return;
-    r.kind = KIND_BATT;
-    r.boot = s_bootNo;
-    s_batt.append((uint8_t*)&r);
-#else
     (void)r;
-#endif
 }
 
 void forEachBattery(bool (*fn)(const BattRecord&, void*), void* ctx) {
-#if defined(TWATCH_S3)
-    if (!s_ready) return;
-    struct W { bool (*fn)(const BattRecord&, void*); void* ctx; } w = { fn, ctx };
-    s_batt.walk([](const uint8_t* p, void* c) {
-        if (p[0] != KIND_BATT) return true;
-        const W& w = *(const W*)c;
-        return w.fn(*(const BattRecord*)p, w.ctx);
-    }, &w);
-#else
     (void)fn; (void)ctx;
-#endif
 }
 uint8_t  crashesKept()    { return s_crashes; }
 bool lastCrash(BootRecord& out) {
@@ -490,9 +433,6 @@ void wipe() {
     if (!s_ready) return;
     s_boots.scan();
     s_dets.scan();
-#if defined(TWATCH_S3)
-    s_batt.scan();
-#endif
     s_detKept = 0;
     s_crashes = 0;
     s_haveCrash = false;

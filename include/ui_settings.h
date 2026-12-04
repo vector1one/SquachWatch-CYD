@@ -72,22 +72,13 @@ enum class SettingsRow : uint8_t {
     WATCH_SETTINGS,  // the T-Watch only: the row on the main list that opens the WATCH SETTINGS page
     WATCH_TEMP,      // the T-Watch only: the chip's temperature, a reading, under WATCH
     WATCH_WARDRIVE,  // the T-Watch only: WARDRIVE, every network and device with where, for WiGLE
-#if defined(CARDPUTER_ADV)
-    WARDRIVE_SOUND,  // the Cardputer: beeps for the fix and a tick for new rows
-#endif
     WATCH_QUIET_TAGS, // the T-Watch only: TAGS + RINGS, logged without waking the watch
     WATCH_LORA,      // the T-Watch only: LORA, which networks the LoRa radio listens to
     WATCH_LORA_CHATS, // the T-Watch only: LORA CHATS, what it decoded, one chat per network
     LORA_TX,         // the T-Deck only: LORA TX, off or the power the chats' compose line sends at
-#if defined(CROWPANEL7)
-    BUZZER,          // the CrowPanel 7 only, the one board with a buzzer: OFF, or NEW ONLY
-#endif
 #if SQW_SOUND_ROWS
     SOUND,           // the Freenove S3 boards, which have a speaker: OFF, ALERTS or ALL
     SOUND_VOLUME,    // and how loud: 0-100% on its - and + buttons
-#endif
-#if SQW_WIFI_5G
-    WIFI_BANDS,      // a chip with 5 GHz only (the NM-CYD-C5): 2.4+5, or 2.4
 #endif
     BOARD_BATTERY,   // Freenove S3s, Marauder V8 and T-Deck Plus only: known battery sensing, on SYSTEM
     CHARGE_MODE,     // the CYD boards: radios and screen off so a battery charges faster

@@ -13,13 +13,7 @@ static int g_scroll = 0;
 // Shared by rowLayout() and uiRawScanTick() so the two can never
 // drift apart -- see rowLayout()'s own comment.
 static const int RS_TITLE_BOTTOM = 16;
-#if defined(SQW_SMALL)
-// No mini Squachy on the small boards: a 70 px strip on a 135 px screen left
-// 19 px for a list whose rows are 27, so no result ever showed.
-static const int RS_SQ_H         = 0;
-#else
 static const int RS_SQ_H         = 70;
-#endif
 
 // Two buttons in place of the normal three-slot bar: BACK (left) and
 // the opposite scan mode (right) -- reuses computeButtonBar()'s y/h so
@@ -88,11 +82,7 @@ static void rowLayout(TFT_eSPI& t, int w, int h, int& bodyTop, int& bodyBottom, 
     // (none on the small boards, where every row counts). Two lines of the
     // 8 px font a row.
     bodyTop    = RS_TITLE_BOTTOM + RS_SQ_H + 14;
-#if defined(SQW_SMALL)
-    bodyBottom = bar.y - 4 - 3;
-#else
     bodyBottom = bar.y - 4 - 14;
-#endif
     rowH = 21;
 }
 
@@ -671,11 +661,7 @@ static void drawList(TFT_eSPI& t, const DetectionEngine& eng, bool isBle,
             sumRow(t, px, ix1 - 2, yy, nullptr, 0, "OPEN",    open,         HOT);  yy += 10;
             sumRow(t, px, ix1 - 2, yy, nullptr, 0, "LOCKED",  count - open, TEXT); yy += 10;
             sumRow(t, px, ix1 - 2, yy, nullptr, 0, "2.4 GHZ", g24,          TEXT); yy += 10;
-#if SQW_WIFI_5G
-            sumRow(t, px, ix1 - 2, yy, nullptr, 0, "5 GHZ",   g5,           TEXT); yy += 10;
-#else
             (void)g5;
-#endif
             if (busy) {
                 txt(t, "BUSIEST", px, yy, TEXT);
                 snprintf(b, sizeof b, "CH %u", (unsigned)busy); txtR(t, b, ix1 - 2, yy, ON);
@@ -785,11 +771,6 @@ if (!Theme::stillBackdrop(t)) switch (Settings::background()) {
         default:                               Theme::drawDigitalRain(t, now, bgTop, bodyBottom, true); break;
     }
     Theme::restorePalette(saved);
-#if defined(SQW_SMALL)
-    // The 4 px between the list and the buttons: no background reaches it,
-    // and at 135 rows the TRACK panel draws there, so it stayed behind.
-    t.fillRect(0, bodyBottom, w, Theme::computeButtonBar(w, h).y - bodyBottom, Theme::BG);
-#endif
     char title[32];
     snprintf(title, sizeof(title), ">> %s SCAN <<", isBle ? "BLE" : "WIFI");
     Theme::drawTitleBar(t, title);

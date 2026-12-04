@@ -78,18 +78,10 @@ static inline int TWof(TFT_eSPI& t) { return t.width() >= 400 ? 112 : 56; }
 // 120 px at that size, so the box has to lead the label or drawButton just
 // declines the step-up and they stay small. Everything narrower is unchanged.
 static inline int BWof(TFT_eSPI& t) { return t.width() >= 400 ? 128 : 68; }
-#if defined(SQW_SMALL)
-// 135 rows: a shorter bar nearer the edge, so four rows of lines fit above it.
-static inline int BHof(TFT_eSPI&) { return 20; }
-static inline int BYof(TFT_eSPI& t) { return t.height() - 20 - 1; }
-static inline int STof(TFT_eSPI& t) { return BYof(t) - 9; }    // status line
-static inline int LBof(TFT_eSPI& t) { return BYof(t) - 10; }   // list bottom
-#else
 static inline int BHof(TFT_eSPI& t) { return t.width() >= 400 ?  36 : 26; }
 static inline int BYof(TFT_eSPI& t) { return t.height() - BHof(t) - 6; }
 static inline int STof(TFT_eSPI& t) { return BYof(t) - 12; }
 static inline int LBof(TFT_eSPI& t) { return BYof(t) - 16; }
-#endif
 // Too wide for its box: the 6 px font at a 5 px pitch, letters touching.
 static void printFit(TFT_eSPI& t, const char* s, int maxW) {
     if (t.textWidth(s) <= maxW || t.textWidth("A") != 6) { t.print(s); return; }   // size 1 only
@@ -110,11 +102,7 @@ const char* const SENDING      = "Sending, for thirty seconds.";
 const char* const SEND_FAILED  = "Could not send. Try again.";
 const char* const NOBODY_HERE  = "Emotes need a visitor on screen.";
 const char* const STILL_ON_AIR = "Your message is still sending.";
-#if defined(SQW_SMALL)
-const char* const EMOTE_HINT   = "Pick one: you both act it out.";
-#else
 const char* const EMOTE_HINT   = "Tap one: you both act it out.";
-#endif
 
 // The reasons a message could not go out, given BEFORE anything is chosen or
 // typed rather than after the person has confirmed it. Null when it can.
@@ -434,11 +422,7 @@ void uiMeshComposeTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bo
     t.setTextWrap(false);
     t.setTextSize(2);
     t.setTextColor(Theme::VAPOR_PINK, Theme::BG);
-#if defined(SQW_SMALL)
-    t.setCursor(4, 4);
-#else
     t.setCursor(8, 6);
-#endif
     t.print("MESSAGE");
 
     // ---- the last one received, in red ------------------------------------
@@ -448,12 +432,7 @@ void uiMeshComposeTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bo
     const MeshTalk::Message& m = MeshTalk::inbox();
     // On the large panels the strip is the body font, and tall enough for its
     // two 16-row lines; the list below moves down with it (y0).
-#if defined(SQW_SMALL)
-    // One line, 11 rows: the four rows of lines below need the room.
-    const int bx = 4, by = 24, bw = w - 8, bh = 12;
-#else
     const int bx = 4, by = 26, bw = w - 8, bh = Theme::large() ? 38 : 22;
-#endif
     Theme::bodyFontOn(t);
     const int sfh = t.fontHeight();
     if (m.have) {
@@ -486,14 +465,10 @@ void uiMeshComposeTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bo
     const int cols = port ? 1 : 2;
     // The cell grows with the letters, or a size-2 line sits on the border.
     const int cw = (w - 8 - (cols - 1) * 6) / cols;
-#if defined(SQW_SMALL)
-    const int ch = 12, rgap = 1, y0 = by + bh + 2;
-#else
     const int ch = port ? (Theme::uiTextSize(t, 1) == 1 ? 18 : 24)
                         : (Theme::uiTextSize(t, 1) == 1 ? 20 : 28);
     const int rgap = 3;
     const int y0 = by + bh + 6;
-#endif
     s_lineN = 0;
     if (s_typedOn) {
         // The whole message, large, where the lines were -- read once more
@@ -515,11 +490,7 @@ void uiMeshComposeTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bo
         t.setTextSize(1);
     } else if (s_emoteOn) {
         // A row of tabs, then the tab's six tiles where the lines were.
-#if defined(SQW_SMALL)
-        const int TH = 13;
-#else
         const int TH = Theme::large() ? 24 : 18;
-#endif
         const int tw = (w - 8 - (EmoteScript::TABS - 1) * 3) / EmoteScript::TABS;
         Theme::bodyFontOn(t);
         for (uint8_t i = 0; i < EmoteScript::TABS; i++) {
@@ -533,19 +504,10 @@ void uiMeshComposeTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bo
             t.setCursor(x + (tw - t.textWidth(nm)) / 2, y0 + (TH - t.fontHeight()) / 2);
             t.print(nm);
         }
-#if defined(SQW_SMALL)
-        const int ty0 = y0 + TH + 2;
-#else
         const int ty0 = y0 + TH + 5;
-#endif
         const uint8_t n = EmoteScript::PER_TAB;
         const int ecols = port ? 2 : 3, erows = (n + ecols - 1) / ecols;
-#if defined(SQW_SMALL)
-        // Narrow tiles: icon nearer the edge, names at a 5 px pitch when long.
-        const int egap = 2, eix = 12, etx = 24;
-#else
         const int egap = 6, eix = 15, etx = 30;
-#endif
         const int ew = (w - 8 - (ecols - 1) * egap) / ecols;
         int eh = (LBof(t) - ty0 - (erows - 1) * 5) / erows;
         if (eh > (Theme::large() ? 52 : 44)) eh = Theme::large() ? 52 : 44;
@@ -572,21 +534,13 @@ void uiMeshComposeTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bo
         }
         Theme::bodyFontOff(t);
     } else if (s_fillOn) {
-#if defined(SQW_SMALL)
-        const int LTH = 13;
-#else
         const int LTH = Theme::uiTextSize(t, 1) == 1 ? 18 : 26;
-#endif
         t.setTextSize(Theme::uiTextSize(t, 1));
         t.setTextColor(Theme::VAPOR_YELLOW, Theme::BG);
         const char* hd = "PICK A START, TYPE THE REST";
         t.setCursor((w - t.textWidth(hd)) / 2, y0 + (LTH - t.fontHeight()) / 2);
         t.print(hd);
-#if defined(SQW_SMALL)
-        const int ly0 = y0 + LTH + 2;
-#else
         const int ly0 = y0 + LTH + 5;
-#endif
         for (int i = 0; i < 8; i++) {
             const int x = 4 + (i % cols) * (cw + 6), y = ly0 + (i / cols) * (ch + rgap);
             s_lineRect[s_lineN] = { (int16_t)x, (int16_t)y, (int16_t)cw, (int16_t)ch };
@@ -604,11 +558,7 @@ void uiMeshComposeTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bo
     } else {
         // The same tab row the emote half draws, in the same place, so the two
         // pickers read as one control with two halves.
-#if defined(SQW_SMALL)
-        const int LTH = 13;
-#else
         const int LTH = Theme::uiTextSize(t, 1) == 1 ? 18 : 26;
-#endif
         const int ltw = (w - 8 - (MeshMsg::CANNED_TABS - 1) * 3) / MeshMsg::CANNED_TABS;
         Theme::bodyFontOn(t);   // the tab names
         for (uint8_t i = 0; i < MeshMsg::CANNED_TABS; i++) {
@@ -623,11 +573,7 @@ void uiMeshComposeTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bo
             t.print(nm);
         }
         Theme::bodyFontOff(t);
-#if defined(SQW_SMALL)
-        const int ly0 = y0 + LTH + 2;
-#else
         const int ly0 = y0 + LTH + 5;
-#endif
         for (int i = 0; i < MeshMsg::CANNED_PER_TAB; i++) {
             const uint8_t idx = MeshMsg::cannedAtTab(s_lineTab, (uint8_t)i);
             if (idx == 0xFF) continue;
@@ -641,13 +587,8 @@ void uiMeshComposeTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bo
             t.drawRect(x, y, cw, ch, sel ? Theme::VAPOR_PINK : Theme::CYAN);
             t.setTextSize(Theme::uiTextSize(t, 1));
             t.setTextColor(sel ? Theme::labelOn(bg) : Theme::WHITE, bg);
-#if defined(SQW_SMALL)
-            t.setCursor(x + 3, y + (ch - t.fontHeight()) / 2);
-            printFit(t, MeshMsg::CANNED[idx], cw - 5);
-#else
             t.setCursor(x + 6, y + (ch - t.fontHeight()) / 2);
             t.print(MeshMsg::CANNED[idx]);
-#endif
         }
     }
 
@@ -718,28 +659,15 @@ void uiMeshComposeTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bo
         Theme::drawButton(t, s_back.x, s_back.y, s_back.w, s_back.h, "[ BACK ]", false);
         // FILL, where the emote half keeps RANDOM: the openings with a blank.
         s_fill = { (int16_t)(w - 4 - BWof(t) - 8), (int16_t)BYof(t), (int16_t)(BWof(t) + 8), (int16_t)BHof(t) };
-#if defined(STICKS3)
-        // FILL and TYPE both end on a keyboard: not on two buttons.
-        s_fill = { 0, 0, 0, 0 };
-#else
         Theme::drawButton(t, s_fill.x, s_fill.y, s_fill.w, s_fill.h, s_fillOn ? "[ LINES ]" : "[ FILL ]", s_fillOn);
-#endif
         // No page arrows any more: the lines are on labelled tabs, and the
         // emote half never had arrows either.
         int right = w - 4;
         // TYPE between BACK and the arrows, where the page count used to sit;
         // the count moved up beside "?".
-#if defined(SQW_SMALL)
-        // 240 wide: between BACK and FILL, or it sits on FILL.
-        if (s_fill.w) right = s_fill.x;
-#endif
         const int mid = (s_back.x + s_back.w + right) / 2;
         s_type = { (int16_t)(mid - TWof(t) / 2), (int16_t)BYof(t), (int16_t)TWof(t), (int16_t)BHof(t) };
-#if defined(STICKS3)
-        s_type = { 0, 0, 0, 0 };
-#else
         Theme::drawButton(t, s_type.x, s_type.y, s_type.w, s_type.h, "[ TYPE ]", false);
-#endif
         // "?" replays the tutorial. Top right, level with the title, where
         // nothing else on this screen can be reached for by mistake.
         if (!tut) {
