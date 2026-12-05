@@ -23,13 +23,6 @@
 #include "sense_cyd.h"
 #include "settings.h"
 #include "theme.h"
-#include "squachy.h"
-#if SENSE_RICH
-#include "sense_vitals.h"
-#if defined(TAB5)
-#include "tab5_radio.h"
-#endif
-#endif
 #include <Arduino.h>
 #include <math.h>
 #include <stdio.h>
@@ -42,9 +35,6 @@ const uint32_t HOLD_MS     = 15000;   // the engine's PRESENCE hold
 const int      STRIP_SPAN  = 300;     // 30 s at 10 statuses a second
 
 uint32_t s_enterMs = 0, s_lastMs = 0;
-#if SENSE_RICH
-uint8_t s_page = 0;   // 0 SENSING, 1 SCOPE, 2 SNEAK, 3 VITALS
-#endif
 const char* s_lastWord = nullptr;
 uint32_t s_wordAt = 0;
 
@@ -123,17 +113,6 @@ void osWindow(TFT_eSPI& t, int x, int y, int w, int h, const char* name, uint16_
     t.fillRect(x + w - 8, y + 2, 5, 5, Theme::BG); t.drawRect(x + w - 8, y + 2, 5, 5, Theme::WHITE);
 }
 
-struct Startle {   // a startle is a moment, not a state
-    uint32_t lastMotion = 0, until = 0, lastFire = 0; bool was = false, fired = false;
-    bool operator()(uint32_t now, bool motion) {
-        if (motion && !was && (!lastMotion || now - lastMotion > 20000) && (!fired || now - lastFire > 30000)) {
-            until = now + 1200; lastFire = now; fired = true;
-        }
-        if (motion) lastMotion = now;
-        was = motion;
-        return (int32_t)(until - now) > 0;
-    }
-};
 
 // The router keeps one name, picked from its address.
 const char* const CRYPTIDS[16] = { "HEFFER", "ROCKO", "KRUMM", "GROMBLE", "ICKIS", "OBLINA", "STIMPY", "HELGA",
@@ -145,9 +124,6 @@ Word stateWord(uint32_t now) {
     Word r; r.sub[0] = 0;
     const SenseReport& s = SenseStore::last();
     const char* net = senseCydNetwork();
-#if defined(TAB5)
-    if (!Tab5Radio::senseCapable()) { r.w = "UPDATE RADIO"; r.c = Theme::AMBER; snprintf(r.sub, sizeof r.sub, "reopen HUMAN SENSING to update"); return r; }
-#endif
     if (!net[0]) { r.w = "ADD WIFI"; r.c = Theme::AMBER; snprintf(r.sub, sizeof r.sub, "tap here to save a network"); }
     else if (!SenseStore::heard()) { r.w = "STARTING"; r.c = Theme::AMBER; snprintf(r.sub, sizeof r.sub, "waking the radio"); }
     else if (!SenseStore::fresh(now)) { r.w = "RADIO LOST"; r.c = Theme::AMBER; snprintf(r.sub, sizeof r.sub, "nothing for %lu s", (unsigned long)((now - SenseStore::lastAt()) / 1000)); }
@@ -291,16 +267,6 @@ void statusLine(TFT_eSPI& t, uint32_t now) {
     textT(t, 42, 6, fresh ? "LIVE" : (senseCydNetwork()[0] ? "WAIT" : "NO WIFI"), fresh ? Theme::GREEN : Theme::AMBER, 1);
 #endif
     int cx = 84;
-#if SENSE_RICH
-    // SCOPE, SNEAK and VITALS are EXPERIMENTAL (more than "something moved"
-    // asks a lot of one router's signal): the tag sits where the channel
-    // reading does, which follows it only where the bar has room.
-    if (s_page) {
-        t.drawRect(cx - 3, 3, 12 * 6 + 5, 12, Theme::AMBER);
-        textT(t, cx, 6, "EXPERIMENTAL", Theme::AMBER, 1);
-        cx += 12 * 6 + 8;
-    }
-#endif
     if (SenseStore::heard() && s.chan) {
         const int W = t.width();
         // With the tag it has to clear the page dots, not just the dBm.
@@ -535,27 +501,11 @@ void banner(TFT_eSPI& t, uint32_t now) {
     } else {
         subLine(t, rx - 8, ry, w.sub, Theme::CYAN, right);
     }
-    if (!L.bnSquachy) return;
-    using VP = Squachy::VisitPose;
-    static Startle startle;
-    const bool moving = SenseStore::fresh(now) && s.state == SENSE_STATE_MOTION;
-    const VP pose = startle(now, moving) ? VP::STARTLED
-                  : moving ? VP::POINT
-                  : s.presence ? VP::CROUCH
-                  : (since == UINT32_MAX || since > 120000) ? VP::SLEEPY : VP::NONE;
     // He pops up out of the band at the right.
-    Squachy::drawWaving(t, bx + bw - 22, by + bh - 2, now, L.bnSq, nullptr, false, 0, false, 34, false, false, false, pose);
 }
 
 void buttons(TFT_eSPI& t) {
-#if SENSE_RICH
-    static const char* const PAGES[4][3] = {
-        { "[ BACK ]", "[ RECAL ]", "[ SLEEP ]" }, { "[ BACK ]", "[ RECAL ]", "[ SLEEP ]" },
-        { "[ BACK ]", "[ START RUN ]", "[ LEVEL ]" }, { "[ BACK ]", "[ NEW SESSION ]", "[ SLEEP ]" } };
-    const char* const* LB = PAGES[s_page & 3];
-#else
     static const char* const LB[3] = { "[ BACK ]", "[ RECAL ]", "[ SLEEP ]" };
-#endif
     if (!s_L->btOn) {   // no touch screen: what the keys do, under the banner
         const int y = s_L->bnY + s_L->bnH + 1;
         if (y + 8 <= t.height()) textT(t, t.width() / 2, y, "PRESS: RECAL   HOME: LEAVE", mixc(Theme::BG, Theme::WHITE, 120), 1, 1);
@@ -565,27 +515,11 @@ void buttons(TFT_eSPI& t) {
     for (int k = 0; k < 3; k++) Theme::drawButton(t, g.x[k], g.y, g.w, g.h, LB[k], false, s_L->btLabel);
 }
 
-#if SENSE_RICH
-#include "ui_sensing_more.inc"
-
-// The four page dots, in the title bar between the readings and the dBm.
-int dotsX(int W) { return (192 + (W - 74)) / 2 - 15; }
-void pageDots(TFT_eSPI& t) {
-    const int x0 = dotsX(t.width());
-    for (int k = 0; k < 4; k++) {
-        if (k == s_page) t.fillCircle(x0 + k * 10, 9, 3, Theme::VAPOR_PINK);
-        else t.fillCircle(x0 + k * 10, 9, 2, mixc(Theme::BG, Theme::VAPOR_PURPLE, 150));
-    }
-}
-#endif
 }  // namespace
 
 void uiSensingInit(TFT_eSPI& t) {
     s_L = &layFor(t.width(), t.height());
     t.fillRect(0, 0, t.width(), t.height(), Theme::BG);
-#if SENSE_RICH
-    s_page = (uint8_t)(Settings::sensePage() & 3);   // the last page, across a restart too
-#endif
     s_enterMs = s_lastMs = millis();
     s_lastWord = nullptr;
 }
@@ -603,20 +537,6 @@ void uiSensingTick(TFT_eSPI& t, uint32_t now, bool advance) {
         buttons(t);
         return;
     }
-#if SENSE_RICH
-    // The chest signal runs only while VITALS is showing (~116 KB of PSRAM).
-    senseCydVitals(s_page == 3);
-    if (s_page) {
-        if (s_page == 1) scopeScreen(t, now);
-        else if (s_page == 2) sneakScreen(t, now);
-        else vitalsScreen(t, now);
-        Theme::drawTitleBar(t, ">> HUMAN SENSING <<");
-        statusLine(t, now);
-        pageDots(t);
-        buttons(t);
-        return;
-    }
-#endif
     backdrop(t, now);
     spectrum(t);
     tileRow(t, now);
@@ -624,29 +544,12 @@ void uiSensingTick(TFT_eSPI& t, uint32_t now, bool advance) {
     banner(t, now);
     Theme::drawTitleBar(t, ">> HUMAN SENSING <<");
     statusLine(t, now);
-#if SENSE_RICH
-    pageDots(t);
-#endif
     buttons(t);
 }
 
 SensingTap uiSensingTap(int x, int y, int screenW, int screenH, uint32_t now) {
     s_L = &layFor(screenW, screenH);
     const Bar g = barGeom(screenW, screenH);
-#if SENSE_RICH
-    // The page dots: a tap on them turns the page (left half back, right half on).
-    {
-        const int x0 = dotsX(screenW);
-        if (y < 20 && x >= x0 - 10 && x <= x0 + 40) { uiSensingSwipe(x < x0 + 15 ? -1 : 1); return SensingTap::NONE; }
-    }
-    if (s_L->btOn && y >= g.y - 2 && y <= g.y + g.h + 4 && s_page >= 2) {
-        // SNEAK's START RUN and LEVEL, VITALS' NEW SESSION: this screen's own.
-        for (int i = 1; i < 3; i++) if (x >= g.x[i] && x <= g.x[i] + g.w) {
-            if (s_page == 2) { if (i == 1) sneakStart(now); else sneakLevel(); return SensingTap::NONE; }
-            if (i == 1) { Vitals::newSession(now); return SensingTap::NONE; }
-        }
-    }
-#endif
     if (s_L->btOn && y >= g.y - 2 && y <= g.y + g.h + 4) {
         for (int i = 0; i < 3; i++) if (x >= g.x[i] && x <= g.x[i] + g.w) {
             if (i == 0) return SensingTap::BACK;
@@ -663,31 +566,6 @@ SensingTap uiSensingTap(int x, int y, int screenW, int screenH, uint32_t now) {
     }
     return SensingTap::NONE;
 }
-#if SENSE_RICH
-void uiSensingSwipe(int dir) {
-    s_page = (uint8_t)((s_page + 4 + (dir < 0 ? -1 : 1)) % 4);
-    Settings::setSensePage(s_page);
-    s_lastWord = nullptr;
-}
-uint8_t uiSensingPage() { return s_page; }
-bool uiSensingKey(char c, uint32_t now) {
-    if (c == ',' || c == '<') { uiSensingSwipe(-1); return true; }
-    if (c == '.' || c == '>') { uiSensingSwipe(1); return true; }
-    if (s_page == 2 && (c == '\n' || c == '\r' || c == ' ')) { sneakStart(now); return true; }
-    if (s_page == 2 && (c == 'l' || c == 'L')) { sneakLevel(); return true; }
-    if (s_page == 3 && (c == 'n' || c == 'N')) { Vitals::newSession(now); return true; }
-    return false;
-}
-uint8_t uiSensingStops(int screenW, int screenH, int16_t* xs, int16_t* ys, uint8_t cap) {
-    s_L = &layFor(screenW, screenH);
-    uint8_t n = 0;
-    const int x0 = dotsX(screenW);
-    if (n < cap) { xs[n] = (int16_t)(x0 + 25); ys[n] = 9; n++; }   // the dots: on to the next screen
-    const Bar g = barGeom(screenW, screenH);
-    for (int i = 0; i < 3 && n < cap; i++) { xs[n] = (int16_t)(g.x[i] + g.w / 2); ys[n] = (int16_t)(g.y + g.h / 2); n++; }
-    return n;
-}
-#endif
 void uiSensingBannerStop(int screenW, int screenH, int16_t& x, int16_t& y) {
     s_L = &layFor(screenW, screenH);
     x = (int16_t)(s_L->bnX + s_L->bnW / 2);

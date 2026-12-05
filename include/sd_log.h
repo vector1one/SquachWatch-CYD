@@ -1,7 +1,7 @@
 // SquachWatch-CYD — optional SD card event log
 // If the SD card is mounted at boot, each Detection is appended to
-// /squachwatch-YYYYMMDD.log as one CSV line, one file per local day. Until the
-// clock is trusted the rows go to /squachwatch-nodate.log, because a guessed
+// /cyberspy-YYYYMMDD.log as one CSV line, one file per local day. Until the
+// clock is trusted the rows go to /cyberspy-nodate.log, because a guessed
 // date can be days behind.
 // Row columns: time (UTC "YYYY-MM-DDTHH:MM:SSZ", or millis() since boot when
 // the clock is not trusted), type, rssi, mac, channel, vendor, name. A GPS

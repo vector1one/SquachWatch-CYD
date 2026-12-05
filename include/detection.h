@@ -2,7 +2,6 @@
 #pragma once
 #if SQUACH_MESH
 #include "squachmesh.h"
-#include "goblin.h"
 #endif
 #include "state.h"
 #include "sd_log.h"
@@ -144,9 +143,6 @@ namespace Mesh {
     // The visitor, or nullptr. Goes stale on its own if the peer walks away.
     const SquachMesh::Peer* peer();
     const uint8_t*          peerMac();
-    // A goblin from Network Goblin Scout in range (goblin.h), or nullptr. One
-    // at a time, the first heard; stale like a peer. Never a detection.
-    const Goblin::Visitor*  goblin();
     // How many SquachWatches have been heard in the last twenty seconds (PEER_STALE_MS) --
     // the visitor and everybody else. For the small "+2" beside him.
     uint8_t                 squadCount(uint32_t now);
@@ -196,18 +192,7 @@ BootHeap bootHeap();
 bool     scanPassiveNow();   // the scan is passive right now (the room, or heap pressure)
 uint32_t advertRate();       // adverts/s the radio handed over in the last second
 uint32_t wifiFramesSeen();   // frames the WiFi sniffer has been handed since boot
-#if defined(TWATCH_S3)
-// Bluetooth addresses heard that were not heard in the last five to ten
-// minutes: something just arrived. The watch opens its WiFi window early on
-// one. bleArrivalsRoll() is called from loop() and ages the memory.
-uint32_t bleArrivals();
-void     bleArrivalsRoll(uint32_t now);
-#endif
 void     radioReport(bool withScan);   // the RADIO console command
-#if SQW_WIFI_5G
-bool     wifi5Enabled();                // 5 GHz on, and the radio accepted some channels
-void     setWifi5Enabled(bool on);      // takes effect at the next sweep
-#endif
 extern char g_bootRadioLine[192];     // how the radios started this boot
 // HUMAN SENSING on the boards with the extra screens (SENSE_RICH) listens to
 // the whole channel while it has the radio, for SCOPE's paths. The detector's
@@ -879,9 +864,5 @@ private:
     void expireStale();
     void resumeAgeing();     // give active rows back the time the radios were away
     void hopChannel();
-#if SQW_WIFI_5G
-    bool start5(uint32_t now);
-    bool hop5(uint32_t now);
-#endif
     void decayChannelActivity();
 };

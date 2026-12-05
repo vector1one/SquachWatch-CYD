@@ -201,8 +201,6 @@ enum class AppState : uint8_t {
     ALERT    = 2,
     LOG      = 3,
     SETTINGS = 4,
-    DIARY    = 5,
-    OUTFIT   = 6,
     RAWSCAN     = 7,  // manual BLE/WiFi scanner, reached via CLEAR's SCAN picker
     WATCH_ALERT = 8,  // a watched target (see DetectionEngine::watchBle/watchWifi) came back in range
     DIAGNOSTICS = 9,  // on-device diagnostics screen, reached via Settings
@@ -213,14 +211,11 @@ enum class AppState : uint8_t {
                        // also reachable later via Settings' "CHECK COLORS" row
     DETECTION_FILTER = 12, // per-type detection on/off, reached via
                             // Settings' "DETECTION FILTER" row
-    OUTFIT_UNLOCK    = 13, // "OUTFIT UNLOCKED" celebration, pushed
-                            // automatically whenever Squachy earns a new
-                            // costume; returns to CLEAR when dismissed
     IGNORE_LIST      = 14, // muted devices, reached via Settings'
                             // "IGNORED DEVICES" row
     POWER_SAVER      = 15, // battery settings, reached via Settings'
                             // "POWER SAVER" row
-    PHONE            = 16, // the payphone: type a name for Squachy. Reached
+    PHONE            = 16, // the keypad: type the board's squad name. Reached
                             // from the SquachMesh menu. Only ever entered on
                             // a SquachMesh build -- the row is not offered
                             // otherwise -- but the state costs nothing.
@@ -245,24 +240,14 @@ enum class AppState : uint8_t {
     NUDGE            = 29, // another board asked the squad to update: the countdown
     SQUAD_UPDATE     = 30, // UPDATE SQUAD, from the UPDATE FIRMWARE screen
     INVITE           = 31, // ADD TO SQUAD, either side of it
-    DESK             = 32, // desk mode: the clock, the date, the focus timer
     WIFI_NETS        = 33, // WIFI NETWORKS, from the SYSTEM page: the saved list
     WIFI_ADD         = 34, // ...and the scan to add one from
     SYS_PROPS        = 35, // SYSTEM PROPERTIES: the window that says an update
                             // is out, in front of the main screen on the first
                             // frame after the intro. See ui_sysprops.h.
-    // 36 was CROWD, a page holding one setting; the SquachMesh menu's CROWD
-    // row steps it in place now.
-    BINGO            = 36, // the detection bingo card, from Settings' BINGO
-                            // row. See ui_bingo.h.
-    DEX              = 37, // the SQUACHY-DEX, from Settings' row. See ui_dex.h.
-    LORA_CHAT        = 38, // LORA CHATS, from WATCH SETTINGS (SQUACH_LORA builds). See ui_lorachat.h.
-    LORA_HOME        = 39, // LORA, the T-Deck's radio landing page. See ui_lorahome.h.
-    LORA_SETTINGS    = 40, // LORA SETTINGS, only from the LORA page. See ui_lorasettings.h.
     SENSING          = 41, // HUMAN SENSING (SENSE_CYD_APP builds): WiFi motion sensing on the CYD's own
                            // radio, from Settings > HUMAN SENSING. See ui_sensing_cyd.h and sense_cyd.h.
-    MY_ALERTS        = 42, // MY ALERTS, from Settings: the owner's own WiFi names. See ui_myalerts.h.
-    CRYPTID_GUIDE    = 43  // CRYPTID FIELD GUIDE, from Settings: Mothman's page. See ui_cryptid_guide.h.
+    MY_ALERTS        = 42  // MY ALERTS, from Settings: the owner's own WiFi names. See ui_myalerts.h.
 };
 
 enum class ButtonId : uint8_t {

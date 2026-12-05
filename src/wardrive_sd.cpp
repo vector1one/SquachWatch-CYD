@@ -23,13 +23,8 @@
 #if defined(ESP32)
 // The card is SD_MMC on the Freenove S3 boards (sd_log.cpp mounts it there)
 // and SPI SD everywhere else.
-#if defined(FREENOVE_S3) || defined(FREENOVE_S3_35) || defined(MEOWKIT)
-#include <SD_MMC.h>
-#define WD_CARD SD_MMC
-#else
 #include <SD.h>
 #define WD_CARD SD
-#endif
 #include "frame_push.h"
 #endif
 
@@ -209,10 +204,6 @@ void enqueue(bool wifi, const Pending& p) {
 // paused only a count.
 bool taking() {
     if (!__atomic_load_n(&s_live, __ATOMIC_SEQ_CST)) return false;
-#if defined(CARDPUTER_ADV)
-    // Without a fix nothing could be written: not queued, and not a loss.
-    if (!s_fixNow) return false;
-#endif
     if (s_paused) { addDropped(1); return false; }
     return true;
 }

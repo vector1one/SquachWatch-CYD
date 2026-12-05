@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Browser GUI for SquachWatch-Sim.
+"""Browser GUI for CyberSpy-Sim.
 
 Runs inside WSL (where the emulator binaries live) and serves a page the
 Windows browser can open -- which sidesteps the fact that Windows 10 has
@@ -15,8 +15,8 @@ Two modes:
            and every transition, debounce and long-press is the
            firmware's own. Use this for "does the UI actually work".
 
-  GALLERY  drives ./squachsim, the one-shot renderer: pick a screen, a
-           background and a theme and get an animation loop of it. No
+  GALLERY  drives ./squachsim, the one-shot renderer: pick a screen and
+           get an animation loop of it. No
            navigation, no state -- it calls one screen's Tick() directly,
            so it can show screens that are awkward to reach by hand.
            Use this for "does this screen look right".
@@ -44,7 +44,7 @@ BINARY = os.path.join(HERE, "squachsim")
 LIVE_BINARY = os.path.join(HERE, "squachsim-live")
 
 # Same default the Makefile uses -- the two repos sit side by side.
-SQUACHWATCH = os.environ.get("SQUACHWATCH", os.path.dirname(HERE))
+CYBERSPY = os.environ.get("CYBERSPY", os.path.dirname(HERE))
 
 # The live device's NVS. A real directory rather than a temp one on
 # purpose: settings, pet counts and "has seen the walkthrough" survive a
@@ -52,17 +52,8 @@ SQUACHWATCH = os.environ.get("SQUACHWATCH", os.path.dirname(HERE))
 # hardware. Factory reset deletes it.
 NVS_DIR = os.path.join(HERE, ".nvs")
 
-SCREENS = ["clear", "log", "alert", "settings", "diary", "hunt",
-           "rawscan", "watchalert", "colorcheck", "boot"]
-
-# Mirrors Settings::Background in include/settings.h -- order matters,
-# the index is what --bg takes.
-BACKGROUNDS = ["MATRIX RAIN", "STARFIELD", "FLYING TOASTERS", "AQUARIUM",
-               "TERMINAL LOG", "FIREFLIES", "FIRE", "SNOWFALL",
-               "RF SPECTRUM", "WIREFRAME TUNNEL", "SYNTHWAVE"]
-
-# Theme::kPalettes in src/theme.cpp.
-THEMES = ["VAPRW4VE", "CYB3RGR33N", "AMB3RTERM", "BUBBL3GUM", "GH0ST", "BL00D"]
+SCREENS = ["clear", "log", "alert", "settings", "hunt", "rawscan",
+           "watchalert", "colorcheck", "sysprops", "meshmenu", "boot"]
 
 # Fallback only. DetectionType gains members often enough that a
 # hardcoded copy here would go stale, so it's read from the firmware's
@@ -81,7 +72,7 @@ def detection_types():
     UNKNOWN and COUNT are dropped -- neither is a thing you can trigger.
     """
     try:
-        path = os.path.join(SQUACHWATCH, "include", "state.h")
+        path = os.path.join(CYBERSPY, "include", "state.h")
         with open(path, encoding="utf-8", errors="replace") as f:
             src = f.read()
         block = re.search(r"enum class DetectionType\s*:[^{]*\{(.*?)\}", src, re.S).group(1)
@@ -112,12 +103,6 @@ def render(params):
     cmd = [BINARY, screen, "--sequence", str(seq), "--frames", str(frames)]
     if portrait:
         cmd.append("--portrait")
-    if params.get("onboard", ["0"])[0] == "1":
-        cmd.append("--onboard")
-    for flag, key in (("--bg", "bg"), ("--theme", "theme")):
-        val = params.get(key, [""])[0]
-        if val != "":
-            cmd += [flag, str(int(val))]
 
     # A temp file rather than stdout: the emulator already writes raw
     # frames to a path, and this keeps its stdout free for the geometry
@@ -278,7 +263,7 @@ DEVICE = LiveDevice()
 def rebuild():
     """Recompile both binaries against the current firmware checkout.
 
-    The emulator compiles SquachWatch-CYD's sources directly, so a
+    The emulator compiles CyberSpy's sources directly, so a
     rebuild here picks up whatever that tree currently says -- which is
     the point: edit firmware, press the button, see it. Without this the
     loop was edit, kill the GUI, make, restart the GUI, re-navigate.
@@ -314,7 +299,7 @@ def live_step(params):
     if trig != "":
         rssi = params.get("rssi", [""])[0]
         cmds.append("T %d %d" % (int(trig), int(rssi) if rssi else 0))
-    # The virtual SquachMesh peer: one command per request, as its panel
+    # The virtual CyberMesh peer: one command per request, as its panel
     # sends them. See sim/meshsim.h for the language.
     mesh = params.get("mesh", [""])[0]
     if mesh:
@@ -338,7 +323,7 @@ def live_step(params):
 
 PAGE = """<!doctype html>
 <meta charset="utf-8">
-<title>SquachWatch-Sim</title>
+<title>CyberSpy-Sim</title>
 <style>
   :root { color-scheme: dark; }
   body { margin:0; background:#0a000f; color:#e8e8ff;
@@ -379,7 +364,7 @@ PAGE = """<!doctype html>
 </style>
 
 <header>
-  <h1>SQUACHWATCH-SIM</h1>
+  <h1>CYBERSPY-SIM</h1>
   <span class="sub">real firmware UI code, rendered natively &mdash; no device</span>
   <span class="tabs">
     <button id="tabLive" class="on">Live</button>
@@ -416,10 +401,10 @@ PAGE = """<!doctype html>
              min="-110" max="-20" step="1">
       <button id="trigBtn">Trigger</button>
     </div>
-    <label>A SquachWatch nearby</label>
+    <label>A CyberSpy nearby</label>
     <div class="row">
       <button id="meshHere">Bring it nearby</button>
-      <button id="meshSetup" class="ghost" title="Emulator only: accepts the warning, turns DETECT, TRANSMIT and MESSAGES on and sets a phrase">Set up SquachMesh</button>
+      <button id="meshSetup" class="ghost" title="Emulator only: accepts the warning, turns DETECT, TRANSMIT and MESSAGES on and sets a phrase">Set up CyberMesh</button>
     </div>
     <div class="row">
       <select id="meshOutfit" title="Outfit"></select>
@@ -441,8 +426,8 @@ PAGE = """<!doctype html>
     </div>
     <div id="meshStatus" class="hint"></div>
     <p class="hint">
-      A second SquachWatch that only exists in the emulator (sim/meshsim.cpp).
-      It feeds real SquachMesh adverts and message frames into the firmware's
+      A second CyberSpy that only exists in the emulator (sim/meshsim.cpp).
+      It feeds real CyberMesh adverts and message frames into the firmware's
       own Mesh code, so it turns up exactly when a board would. Its look is
       copied once, on arrival, as on a board: to see a new outfit or name,
       send it away, let it leave, and bring it back. Set up is emulator-only
@@ -491,17 +476,8 @@ PAGE = """<!doctype html>
     <label>Screen
       <select id="screen-sel"></select>
     </label>
-    <label>Background
-      <select id="bg"></select>
-    </label>
-    <label>Theme
-      <select id="theme"></select>
-    </label>
     <label class="check">
       <input type="checkbox" id="portrait"> Portrait (240x320)
-    </label>
-    <label class="check">
-      <input type="checkbox" id="onboard"> First-boot walkthrough
     </label>
     <label>Warm-up frames
       <input type="number" id="frames" value="90" min="1" max="600" step="10">
@@ -514,7 +490,7 @@ PAGE = """<!doctype html>
 </main>
 
 <script>
-const SCREENS = __SCREENS__, BACKGROUNDS = __BACKGROUNDS__, THEMES = __THEMES__;
+const SCREENS = __SCREENS__;
 const TYPES = __TYPES__;
 const $ = id => document.getElementById(id);
 
@@ -719,8 +695,8 @@ $('trigBtn').onclick = () => {
 // The firmware does the deciding; this only says why.
 function meshHint(s) {
   if (!s.present) return ['Nobody nearby. Bring it nearby to start a visit.'];
-  if (!s.detect) return ['It is in range, but your DETECT is off, so your Squachy cannot see it.',
-                         'Settings > SQUACHMESH > DETECT, or Set up.'];
+  if (!s.detect) return ['It is in range, but your DETECT is off, so the board cannot see it.',
+                         'Settings > CYBERMESH > DETECT, or Set up.'];
   if (!s.visiting) return ['In range. It turns up with its next advert.'];
   const out = ['Visiting your main screen.'];
   if (s.sending) {
@@ -740,7 +716,7 @@ function meshLines(el, lines) {
   el.replaceChildren(...lines.map(t => Object.assign(document.createElement('div'), {textContent: t})));
 }
 
-/* --------------------------- SquachMesh ---------------------------- */
+/* --------------------------- CyberMesh ---------------------------- */
 // The virtual peer in sim/meshsim.cpp. Commands ride the same queue as a
 // touch, so each lands between two loop() iterations like everything else,
 // and its status comes back on every frame in X-Mesh.
@@ -788,8 +764,6 @@ liveZoom();
 
 /* ---------------------------- gallery ----------------------------- */
 SCREENS.forEach(s => $('screen-sel').add(new Option(s, s)));
-BACKGROUNDS.forEach((b, i) => $('bg').add(new Option(b, i)));
-THEMES.forEach((t, i) => $('theme').add(new Option(t, i)));
 
 const canvas = $('screen'), ctx = canvas.getContext('2d');
 let frames = [], idx = 0, timer = null, playing = true, rendered = false;
@@ -813,10 +787,7 @@ function play() {
 async function render() {
   const p = new URLSearchParams({
     screen: $('screen-sel').value,
-    bg: $('bg').value,
-    theme: $('theme').value,
     portrait: $('portrait').checked ? 1 : 0,
-    onboard: $('onboard').checked ? 1 : 0,
     frames: $('frames').value,
     seq: $('seq').value
   });
@@ -860,7 +831,7 @@ $('shotBtn').onclick = () => {
 };
 // Re-render on any control change -- it's fast enough that an explicit
 // Render click is only needed if you want to re-roll the randomness.
-['screen-sel','bg','theme','portrait','onboard','frames','seq']
+['screen-sel','portrait','frames','seq']
   .forEach(id => $(id).onchange = render);
 applyZoom();
 
@@ -925,8 +896,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if parsed.path == "/":
             body = (PAGE
                     .replace("__SCREENS__", json.dumps(SCREENS))
-                    .replace("__BACKGROUNDS__", json.dumps(BACKGROUNDS))
-                    .replace("__THEMES__", json.dumps(THEMES))
                     .replace("__TYPES__", json.dumps(TYPES))).encode()
             return self._send(200, "text/html; charset=utf-8", body)
 
@@ -983,7 +952,7 @@ if __name__ == "__main__":
         raise SystemExit(f"{LIVE_BINARY} not found -- run `make live` first")
     DEVICE.start()
     with Server(("0.0.0.0", PORT), Handler) as httpd:
-        print(f"SquachWatch-Sim GUI on http://localhost:{PORT}  (ctrl-c to stop)")
+        print(f"CyberSpy-Sim GUI on http://localhost:{PORT}  (ctrl-c to stop)")
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:

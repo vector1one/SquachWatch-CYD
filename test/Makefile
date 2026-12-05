@@ -23,7 +23,7 @@ CXX      ?= g++
 CXXFLAGS := -std=c++17 -O1 -g -Wall -Wextra -Wno-unused-parameter \
             -I$(SIM) -I$(INC)
 
-TESTS := remote_id_test ibeacon_test signatures_test emitter_roundtrip_test ignore_list_test hacker_test pwnagotchi_test shim_fidelity_test squachmesh_test qwerty_test meshmsg_test device_info_test security_test emote_script_test blackbox_test bingo_test hunt_test bgretire_test autoquiet_test framepush_test touchfit_test logindex_test dex_test regulars_test spam_test gnss_test sd_row_test wigle_test wardrive_test wardrive_seen_test privacy_test lora_survey_test lora_msgs_test lora_json_test lora_feed_test lora_airtime_test lora_ident_test lora_enrich_test lora_channels_test lora_nodes_test lora_crypto_test lora_meshtastic_test lora_dm_test lora_mcdm_test lora_meshcore_test lora_lorawan_test lora_opalert_test lora_ham_test lora_names_test lora_myname_test mesh_airtime_test mesh_tx_policy_test mesh_appearance_test mesh_primary_transport_test mesh_visit_appearance_test rawkind_test huntswap_test adfields_test myalerts_test places_test alert_skin_test goblin_test encounters_test
+TESTS := remote_id_test ibeacon_test signatures_test emitter_roundtrip_test ignore_list_test hacker_test pwnagotchi_test shim_fidelity_test squachmesh_test qwerty_test meshmsg_test device_info_test security_test blackbox_test hunt_test autoquiet_test framepush_test touchfit_test logindex_test spam_test gnss_test sd_row_test wigle_test wardrive_test wardrive_seen_test privacy_test mesh_airtime_test mesh_tx_policy_test rawkind_test huntswap_test adfields_test myalerts_test places_test alert_skin_test
 
 # Only the units under test get linked in. Pulling the whole firmware
 # would drag in TFT_eSPI, NimBLE and the UI, and a test that needs a
@@ -37,9 +37,6 @@ ignore_list_test_SRCS        := $(SRC)/ignore_list.cpp
 myalerts_test_SRCS           := $(SRC)/my_alerts.cpp
 hacker_test_SRCS             := $(SRC)/signatures.cpp
 pwnagotchi_test_SRCS         := $(SRC)/signatures.cpp
-goblin_test_SRCS             := $(SRC)/goblin.cpp
-encounters_test_SRCS         := $(SRC)/encounters.cpp
-encounters_test_FLAGS        := -DENCOUNTERS_DICE_ONLY=1
 squachmesh_test_SRCS         := $(SRC)/squachmesh.cpp
 # The codec is #if SQUACH_MESH so it stays out of every shipping board.
 # The test is the one place that wants it compiled regardless of build env.
@@ -50,8 +47,6 @@ qwerty_test_FLAGS            := -DSQUACH_MESH=1
 meshmsg_test_SRCS            := $(SRC)/meshmsg.cpp $(SRC)/meshwords.cpp
 meshmsg_test_FLAGS           := -DSQUACH_MESH=1
 # The emote scripts' tables and the setup byte's arithmetic.
-emote_script_test_SRCS       := $(SRC)/emote_script.cpp
-emote_script_test_FLAGS      := -DSQUACH_MESH=1
 # The pages against the signature tables and the emulator's profiles.
 device_info_test_SRCS        := $(SRC)/device_info.cpp $(SRC)/signatures.cpp
 # The lock's arithmetic, through the sim's Preferences shim.
@@ -63,21 +58,16 @@ blackbox_test_FLAGS          := -DBLACKBOX_TEST
 # One LOG row per device, over the same RAM flash.
 logindex_test_SRCS           := $(SRC)/blackbox.cpp $(SRC)/gnss.cpp $(SRC)/log_index.cpp
 # The DEX's cards and the record, through the Preferences shim; the clock is stubbed.
-dex_test_SRCS                := $(SRC)/dex.cpp $(SIM)/detection_sim.cpp $(SRC)/remote_id.cpp $(SRC)/places.cpp
 # The neighbours table; the clock is stubbed.
-regulars_test_SRCS           := $(SRC)/regulars.cpp
 # Places, the trail over them, and the AirTag status byte it reads.
 places_test_SRCS             := $(SRC)/places.cpp $(SRC)/signatures.cpp
 # The card: winnable, and it keeps what it earned. The clock is stubbed in
 # the test; the engine comes along for its lifetime counts.
-bingo_test_SRCS              := $(SRC)/bingo.cpp $(SIM)/detection_sim.cpp $(SRC)/remote_id.cpp $(SRC)/places.cpp
-bingo_test_FLAGS             := -DSQUACH_MESH=1
 # An unfinished egg hunt, through the settings store. Theme and Clock are
 # stubbed in the test; settings.cpp only calls a handful of each.
 autoquiet_test_SRCS       := $(SIM)/detection_sim.cpp $(SRC)/remote_id.cpp $(SRC)/places.cpp
-bgretire_test_SRCS := $(SRC)/settings.cpp $(SRC)/lora_myname.cpp
-hunt_test_SRCS               := $(SRC)/settings.cpp $(SRC)/lora_myname.cpp
-privacy_test_SRCS            := $(SRC)/settings.cpp $(SRC)/lora_myname.cpp
+hunt_test_SRCS               := $(SRC)/settings.cpp
+privacy_test_SRCS            := $(SRC)/settings.cpp
 huntswap_test_SRCS           := $(SIM)/detection_sim.cpp $(SRC)/remote_id.cpp $(SRC)/places.cpp
 # Header-only, both: the colour arithmetic the overlapped frame push
 # builds its table from is inline in frame_push.h, and the shim under
@@ -99,58 +89,39 @@ wardrive_test_SRCS           := $(SRC)/wardrive.cpp $(SRC)/gnss.cpp
 wardrive_seen_test_SRCS      := $(SRC)/wardrive_seen.cpp
 wardrive_seen_test_FLAGS     := -DCYD_GPS=1
 # The LoRa decoders' AES, SHA-256, CMAC, HMAC and CRCs, against published vectors.
-lora_crypto_test_SRCS        := $(SRC)/lora_crypto.cpp
 # Meshtastic: the header, the channel hashes, the cipher round trip, the payloads.
-lora_meshtastic_test_SRCS    := $(SRC)/lora_meshtastic.cpp $(SRC)/lora_crypto.cpp
-lora_dm_test_SRCS           := $(SRC)/lora_dm.cpp $(SRC)/lora_meshtastic.cpp $(SRC)/lora_crypto.cpp
-lora_mcdm_test_SRCS         := $(SRC)/lora_mcdm.cpp $(SRC)/lora_meshcore.cpp $(SRC)/lora_crypto.cpp
 # MeshCore: the frame, adverts, the Public and hashtag channels' seal, traces.
-lora_meshcore_test_SRCS      := $(SRC)/lora_meshcore.cpp $(SRC)/lora_crypto.cpp
 # LoRaWAN: the envelope, the registry, MAC commands, the MIC and cipher on a published vector, the beacon.
-lora_lorawan_test_SRCS       := $(SRC)/lora_lorawan.cpp $(SRC)/lora_crypto.cpp
-lora_opalert_test_SRCS       := $(SRC)/lora_opalert.cpp $(SRC)/lora_lorawan.cpp $(SRC)/lora_crypto.cpp
 # LoRa APRS, MeshCom and FANET: plaintext, so every field is a coordinate that must land where it says.
-lora_ham_test_SRCS           := $(SRC)/lora_aprs.cpp $(SRC)/lora_fanet.cpp $(SRC)/lora_crypto.cpp
 # The channel list across a reboot, through the settings store and the
 # Preferences shim's real file. Theme and Clock are stubbed in the test, the
 # way hunt_test does it -- settings.cpp only calls a handful of each.
-lora_channels_test_SRCS      := $(SRC)/lora_channels.cpp $(SRC)/lora_meshcore.cpp $(SRC)/lora_meshtastic.cpp $(SRC)/lora_crypto.cpp $(SRC)/settings.cpp $(SRC)/lora_myname.cpp $(SRC)/lora_profiles.cpp $(SRC)/lora_pkt.cpp
 # Time on air and the duty ceilings: the profile table's numbers, against the
 # reference values in docs/LORA.md.
-lora_airtime_test_SRCS       := $(SRC)/lora_pkt.cpp $(SRC)/lora_profiles.cpp $(SRC)/lora_crypto.cpp
 # The offline half of node enrichment: grid squares, the DXCC prefix table and
 # callsign extraction. Pure arithmetic and string work over the node row, which
 # is the whole reason it is a separate file from the queue that uses it.
-lora_ident_test_SRCS         := $(SRC)/lora_ident.cpp
 # The queue, the cache, the request log and both response parsers, with a
 # canned transport in place of the socket. The transport is the only part of
 # that file a desktop cannot reach, which is why it is the only part behind a
 # pointer.
-lora_enrich_test_SRCS        := $(SRC)/lora_enrich.cpp $(SRC)/lora_json.cpp
 # The scanner that implements the allow-list for both online sources. Its own
 # test, because a fix to the escape handling has to be checkable without going
 # through a response parser to reach it.
-lora_json_test_SRCS          := $(SRC)/lora_json.cpp
 # The MeshCore adverts feed: the parser, the allow-list, the prefix a node row
 # pins down, and the ambiguous match that is the whole reason it has three
 # answers. Enrich comes along for the request log and the canned transport.
-lora_feed_test_SRCS          := $(SRC)/lora_feed.cpp $(SRC)/lora_enrich.cpp $(SRC)/lora_json.cpp
 # The node table, fed by every decoder. The survey and the message ring come
 # along because heard() feeds the survey and two of the decoders feed the ring:
 # that is the point -- the DIRECT/VIA rule is decided in exactly one place and
 # the survey is downstream of it, not a second copy of it.
-lora_nodes_test_SRCS         := $(SRC)/lora_nodes.cpp $(SRC)/lora_names.cpp $(SRC)/lora_classify.cpp $(SRC)/lora_pkt.cpp $(SRC)/lora_profiles.cpp $(SRC)/lora_meshtastic.cpp $(SRC)/lora_meshcore.cpp $(SRC)/lora_lorawan.cpp $(SRC)/lora_aprs.cpp $(SRC)/lora_fanet.cpp $(SRC)/lora_crypto.cpp $(SRC)/lora_survey.cpp $(SRC)/lora_msgs.cpp
 # The antenna survey's arithmetic on its own: the median, the paired delta, the
 # sign test and every case whose job is to say "this is not a measurement". No
 # decoder and no radio -- noteDirect() takes the two numbers a reading is, which
 # is the whole of what lora_nodes.cpp hands it.
-lora_survey_test_SRCS        := $(SRC)/lora_survey.cpp
 # The message ring: newest-first indexing over a wrap, the per-channel filter,
 # and the fixed fields a long line must not run past.
-lora_msgs_test_SRCS          := $(SRC)/lora_msgs.cpp
-lora_names_test_SRCS         := $(SRC)/lora_names.cpp
 # The name on the air: typed, nickname or SQUACHY, and the SQWT short-name rule.
-lora_myname_test_SRCS        := $(SRC)/lora_myname.cpp $(SRC)/lora_profiles.cpp $(SRC)/lora_crypto.cpp
 
 # SquachEmit's shot lists against the tables here, when that repository sits
 # beside this one (I:\GitHub\SquachWatch-CYD\SquachEmit on the bench). CI
@@ -239,9 +210,5 @@ $(OUT)/meshcrypto_test: $(CRYPTO_OBJS)
 # SquachMesh PASSIVE primary-advertisement regression suite
 mesh_airtime_test_SRCS       :=
 mesh_tx_policy_test_SRCS     :=
-mesh_appearance_test_SRCS    := $(SRC)/squachmesh.cpp
-mesh_appearance_test_FLAGS   := -DSQUACH_MESH=1
 mesh_primary_transport_test_SRCS  := $(SRC)/meshmsg.cpp $(SRC)/meshwords.cpp $(SRC)/squachmesh.cpp
 mesh_primary_transport_test_FLAGS := -DSQUACH_MESH=1
-mesh_visit_appearance_test_SRCS :=
-mesh_visit_appearance_test_FLAGS := -DSQUACH_MESH=1

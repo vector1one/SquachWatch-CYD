@@ -3,7 +3,6 @@
 #include "ui_scroll.h"
 #include "theme.h"
 #include "privacy.h"
-#include "squachy.h"
 #include "settings.h"
 #include "ignore_list.h"
 #include <Arduino.h>
@@ -13,13 +12,7 @@ static int g_scroll = 0;
 // Shared by rowLayout() and uiRawScanTick() so the two can never
 // drift apart -- see rowLayout()'s own comment.
 static const int RS_TITLE_BOTTOM = 16;
-#if defined(SQW_SMALL)
-// No mini Squachy on the small boards: a 70 px strip on a 135 px screen left
-// 19 px for a list whose rows are 27, so no result ever showed.
-static const int RS_SQ_H         = 0;
-#else
 static const int RS_SQ_H         = 70;
-#endif
 
 // Two buttons in place of the normal three-slot bar: BACK (left) and
 // the opposite scan mode (right) -- reuses computeButtonBar()'s y/h so
@@ -49,7 +42,6 @@ void uiRawScanInit(TFT_eSPI& t, bool isBle) {
     g_reportedDone = false;
     feedReset();
     t.fillRect(0, 0, t.width(), t.height(), Theme::BG);
-    Squachy::scanReaction(Squachy::ScanMoment::STARTED);
 }
 
 void uiRawScanResume(TFT_eSPI& t) {
@@ -88,11 +80,7 @@ static void rowLayout(TFT_eSPI& t, int w, int h, int& bodyTop, int& bodyBottom, 
     // (none on the small boards, where every row counts). Two lines of the
     // 8 px font a row.
     bodyTop    = RS_TITLE_BOTTOM + RS_SQ_H + 14;
-#if defined(SQW_SMALL)
-    bodyBottom = bar.y - 4 - 3;
-#else
     bodyBottom = bar.y - 4 - 14;
-#endif
     rowH = 21;
 }
 
@@ -671,11 +659,7 @@ static void drawList(TFT_eSPI& t, const DetectionEngine& eng, bool isBle,
             sumRow(t, px, ix1 - 2, yy, nullptr, 0, "OPEN",    open,         HOT);  yy += 10;
             sumRow(t, px, ix1 - 2, yy, nullptr, 0, "LOCKED",  count - open, TEXT); yy += 10;
             sumRow(t, px, ix1 - 2, yy, nullptr, 0, "2.4 GHZ", g24,          TEXT); yy += 10;
-#if SQW_WIFI_5G
-            sumRow(t, px, ix1 - 2, yy, nullptr, 0, "5 GHZ",   g5,           TEXT); yy += 10;
-#else
             (void)g5;
-#endif
             if (busy) {
                 txt(t, "BUSIEST", px, yy, TEXT);
                 snprintf(b, sizeof b, "CH %u", (unsigned)busy); txtR(t, b, ix1 - 2, yy, ON);
@@ -710,36 +694,16 @@ void uiRawScanTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool i
     int w = t.width();
     int h = t.height();
 
-    // Squachy gets a small strip of his own below the title bar -- a
-    // mini version of his CLEAR-screen self (minScale below his usual
-    // scale-1.0 floor, see squachy.h), at 80% of his normal size. sqH
-    // is sized so that scale comfortably lands at ~0.8 on its own
-    // (charAvail = sqH - his 16px bubble row =~ BASE_HEIGHT * 0.8);
-    // minScale is there as a floor, not the thing forcing this size.
-    const int sqTop = RS_TITLE_BOTTOM;
-    const int sqH    = RS_SQ_H;
     int listTop, listBottom, rowH;
     rowLayout(t, w, h, listTop, listBottom, rowH);
-    // The whole area under Squachy, which the background and the windows fill.
+    // The body under the title bar.
     const int bodyTop    = RS_TITLE_BOTTOM + RS_SQ_H;
     const int bodyBottom = Theme::computeButtonBar(w, h).y - 4;
 
 
-    // Fire Squachy's reactions on the actual moment they happen, not
-    // every frame: a new BLE device appearing (WiFi's count only ever
-    // jumps once, all at once, when the sweep finishes, so this is
-    // BLE-only), and the scan finishing (latched via g_reportedDone so
-    // it only fires once per scan, whichever mode).
-    if (isBle && !done) {
-        uint8_t n = eng.rawBleCount();
-        if (n > g_lastBleCount) Squachy::scanReaction(Squachy::ScanMoment::HIT);
-        g_lastBleCount = n;
-    }
-    if (done && !g_reportedDone) {
-        g_reportedDone = true;
-        uint8_t n = isBle ? eng.rawBleCount() : eng.rawWifiCount();
-        Squachy::scanReaction(n > 0 ? Squachy::ScanMoment::DONE_FOUND : Squachy::ScanMoment::DONE_EMPTY, n);
-    }
+    // Track the BLE count while scanning, and latch the end of the scan.
+    if (isBle && !done) g_lastBleCount = eng.rawBleCount();
+    if (done && !g_reportedDone) g_reportedDone = true;
 
     // Whatever background style is picked in Settings, drawn ONCE as a
     // single continuous pass from just below the title bar all the way
@@ -759,7 +723,6 @@ void uiRawScanTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool i
     // full-row fill of their own, just a drawFastHLine separator and
     // per-field two-arg setTextColor() calls that already erase their
     // own glyph cells.
-    Theme::Palette saved = Theme::dimPaletteForOverlay(179);
         // The background starts at the TOP OF THE SCREEN, not at the body's own
     // top. Those first sixteen rows used to be the title bar's; nothing owns
     // them now except the two corner buttons, which draw their own opaque
@@ -770,26 +733,7 @@ void uiRawScanTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool i
     // Only the BACKGROUND moves. Everything else on this screen still
     // begins where it did, so no content shifts.
     const int bgTop = 0;
-if (!Theme::stillBackdrop(t)) switch (Settings::background()) {
-        case Settings::Background::STARFIELD: Theme::drawStarfield(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::TOASTERS:   Theme::drawFlyingToasters(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::AQUARIUM:   Theme::drawAquarium(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::TERMINAL:   Theme::drawTerminalLog(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::FIREFLIES:  Theme::drawFireflies(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::FIRE:       Theme::drawFire(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::SNOWFALL:   Theme::drawSnowfall(t, now, bgTop, bodyBottom); break;
-        case Settings::Background::SPECTRUM:   Theme::drawGibson(t, now, bgTop, bodyBottom, eng); break;
-        case Settings::Background::SYNTHWAVE: Theme::drawSynthwave(t, now, bgTop, bodyBottom); break;
-        // Fills rather than skips -- see the note in drawActiveBackground.
-        case Settings::Background::BLACK:      t.fillRect(0, bgTop, t.width(), bodyBottom - bgTop, Theme::BG); break;
-        default:                               Theme::drawDigitalRain(t, now, bgTop, bodyBottom, true); break;
-    }
-    Theme::restorePalette(saved);
-#if defined(SQW_SMALL)
-    // The 4 px between the list and the buttons: no background reaches it,
-    // and at 135 rows the TRACK panel draws there, so it stayed behind.
-    t.fillRect(0, bodyBottom, w, Theme::computeButtonBar(w, h).y - bodyBottom, Theme::BG);
-#endif
+    t.fillRect(0, bgTop, t.width(), bodyBottom - bgTop, Theme::BG);
     char title[32];
     snprintf(title, sizeof(title), ">> %s SCAN <<", isBle ? "BLE" : "WIFI");
     Theme::drawTitleBar(t, title);
@@ -798,7 +742,6 @@ if (!Theme::stillBackdrop(t)) switch (Settings::background()) {
     // this whole strip directly at its real screen position -- drawn
     // straight on top of it, same as ui_hunt.cpp/ui_watchalert.cpp's
     // mini cameos already do.
-    if (sqH > 0) Squachy::tick(t, w / 2, sqTop, sqH, now, advance, 0.8f, !done);
 
     // While it listens, and for a moment after: the SCAN.LOG window.
     const bool hold = feedHolding(now, isBle, done, eng);

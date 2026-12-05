@@ -124,7 +124,7 @@ void uiSquadUpdateTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng) {
     char buf[48];
 
     if (!s_sent) {
-        line(t, y, Theme::WHITE, "Tells every SquachWatch in range with");
+        line(t, y, Theme::WHITE, "Tells every CyberSpy in range with");
         y += Theme::bodyY(12);
         snprintf(buf, sizeof buf, "your phrase to update to %s,", OtaCore::runningVersion());
         line(t, y, Theme::WHITE, buf);

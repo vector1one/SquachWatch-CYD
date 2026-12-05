@@ -1,4 +1,4 @@
-# SquachWatch-CYD PC emulator
+# CyberSpy PC emulator
 
 Runs the firmware's **real** UI code natively on a PC, so layout work and
 navigation bugs don't need a build -> flash -> squint-at-the-device cycle.
@@ -16,10 +16,10 @@ make -j8
 ./squachsim alert out.png --portrait
 ```
 
-The screens you see are drawn by the actual `theme.cpp`, `squachy.cpp`
+The screens you see are drawn by the actual `theme.cpp`
 and `ui_*.cpp` from `src/` -- not a reimplementation -- so what renders
 here is what the device draws, and it can't drift out of sync with the
-firmware. Nothing is vendored: point `SQUACHWATCH=` at any checkout and
+firmware. Nothing is vendored: point `CYBERSPY=` at any checkout and
 it renders whatever that branch currently has.
 
 ## Requirements
@@ -40,14 +40,14 @@ Use the wrappers -- they build and run everything inside WSL for you:
 squachgui                                # interactive GUI (start here)
 squachsim clear                          # -> out\clear.png
 squachsim alert out\alert.png --portrait
-squachsim clear out\fire.png --bg 6
+squachsim settings out\settings.png --frames 20
 squachsim --list                         # screens and options
 ```
 
 Or drive WSL directly if you prefer:
 
 ```
-wsl -e bash -lc 'cd /mnt/<drive>/path/to/SquachWatch-Sim && make && ./squachsim clear out/clear.png'
+wsl -e bash -lc 'cd /mnt/<drive>/path/to/CyberSpy-Sim && make && ./squachsim clear out/clear.png'
 ```
 
 ## GUI
@@ -66,13 +66,12 @@ needs neither.
 
 **Live** tab: a running device. Click the screen to tap it -- press,
 drag and release go through the firmware's own touch mapping, so
-long-presses (holding CLR for the outfit unlock), drag-scrolling and
+long-presses, drag-scrolling and
 edge-zone gestures behave the way they do on hardware. The firmware's
 `AppState` is shown under the screen and its `Serial` output streams into
 the panel beside it. *Trigger* posts a synthetic detection of the chosen
 type (see below). *Reboot* restarts the process; *Factory reset* also
-wipes the emulated NVS, which brings back the colour check and the
-first-boot walkthrough.
+wipes the emulated NVS, which brings back the colour check.
 
 **Gallery** tab: the one-shot renderer. Pick a screen, background, theme
 or orientation and it re-renders immediately; animations play back at
@@ -146,16 +145,13 @@ start from `settings.cpp`'s own defaults.
 ./squachsim <screen> [out.png] [options]
 ```
 
-Screens: `clear log alert settings diary hunt rawscan watchalert
-colorcheck boot`
+Screens: run `./squachsim` with no arguments for the full list (`clear log
+alert settings hunt rawscan watchalert colorcheck sysprops sensing boot`, ...)
 
 | Option | Effect |
 | --- | --- |
 | `--portrait` | render 240x320 instead of 320x240 |
-| `--bg N` | background style 0..9 (see `Settings::Background`) |
-| `--theme N` | palette index |
-| `--frames N` | animation warm-up frames before capture (default 90) |
-| `--onboard` | let Squachy's first-boot walkthrough run |
+| `--frames N` | warm-up frames before capture (default 90) |
 | `--sequence N` | capture N consecutive frames instead of one |
 | `--raw PATH` | write raw RGB888 frames instead of PNGs (what the GUI consumes) |
 
@@ -163,9 +159,8 @@ colorcheck boot`
 
 ### Why the warm-up frames matter
 
-Matrix rain, the starfield, the aquarium, Squachy's idle animation --
-they all build state across frames. A single tick renders a half-empty
-scene that looks nothing like the device. The harness ticks with
+Scan lists, the sensing graphs and toasts build state across frames. A
+single tick can render a half-filled screen. The harness ticks with
 advancing time and captures the last frame; bump `--frames` if a slower
 effect hasn't settled.
 
@@ -211,7 +206,7 @@ device seen twice.
 
 The practical consequence: triggering exercises everything *downstream*
 of a detection -- the ALERT screen and its MORE INFO panel, LOG rows and
-counters, Squachy's reaction, the ALL CLEAR/expiry transitions. It does
+counters, the expiry transitions. It does
 **not** exercise the logic that decides what counts as a detection.
 Signature-matching changes still need hardware.
 
@@ -224,7 +219,7 @@ stub would be testing the mirror rather than the firmware.
 **Not pixel-exact -- and this matters most where it looks most useful.**
 The six virtual primitives are faithful, but the shape layer built on
 them is *this* implementation, not upstream TFT_eSPI's. `drawWideLine`
-is the sharpest example: it draws Squachy's arms, and here it's a
+is the sharpest example: here it's a
 triangle-plus-circles approximation where upstream anti-aliases. So a
 render that looks right is **not** proof the device looks right.
 `fillRoundRect` corners, `fillEllipse` and `drawArc` (a filled wedge

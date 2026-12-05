@@ -44,9 +44,7 @@ void uiBeaconWarnTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, boo
     const int w = t.width(), h = t.height();
 
     // Knocked well back: this is small text that has to be read.
-    Theme::Palette saved = Theme::dimPaletteForOverlay(150);
     Theme::drawActiveBackground(t, now, 0, h, eng, advance);
-    Theme::restorePalette(saved);
     Theme::dimRegion(t, 0, 0, w, h, 110);
 
     t.setTextWrap(false);

@@ -40,12 +40,8 @@ const char* name(uint8_t id);
 #define ALERT_SKINS_ALL 1
 #endif
 inline bool available(uint8_t id) {
-#if ALERT_SKINS_ALL
-    return id < COUNT;
-#else
-    // Picked by the owner, 2026-11-21.
-    return id == TRAIL || id == SUNSET95 || id == SYSTEM7 || id == GLASS || id == AMIGA || id == XP || id == AQUA || id == TERMINAL;
-#endif
+    // One skin only: the plain character-grid TERMINAL card.
+    return id == TERMINAL;
 }
 // How many this board has (TRAIL included), and where id falls among them, from 1.
 inline uint8_t availableCount() { uint8_t n = 0; for (uint8_t i = 0; i < COUNT; i++) if (available(i)) n++; return n; }

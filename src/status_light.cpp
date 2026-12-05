@@ -32,51 +32,19 @@
 // the codec's I2S data in: it gets nothing.
 #if defined(ESP32) && !defined(CYD35) && !defined(AWOK) && !defined(SQW_S3) && !defined(CROWPANEL7) && !defined(NM_CYD_C5) && !defined(TAB5)
 #define STATUS_LIGHT_HW 1
-#elif defined(WAVESHARE_C5)
-#define STATUS_LIGHT_HW 0
-#elif defined(FREENOVE_S3) || defined(FREENOVE_S3_35) || defined(MEOWKIT) || (defined(NM_CYD_C5) && !defined(MARAUDER_V8) && !defined(WS_C5_35))
-#define STATUS_LIGHT_HW 2
-// Not the Waveshare C5 3.5": its GPIO27 is the I2C SDA line (touch, expander,
-// codec, RTC, PMU, IMU all sit on it), NOT a WS2812. A neopixel write there
-// would fight every I2C device, so this board has no status light (HW 0).
-// Not the Marauder V8: Marauder's own build leaves its WS2812 off
-// (HAS_NEOPIXEL_LED commented out) and 27 is a strapping pin on the C5, so it
-// is not driven on a guess.
-#elif defined(MARAUDER_V8)
-// STATUS_LIGHT_HW 3: one single-colour LED, lit high -- the V8's activity LED
-// on GPIO28 (Marauder: ACT_LED_PIN 28, LOW at boot, HIGH while it scans).
-// The colour rules still decide when and how strongly; the LED shows the
-// strongest of the three channels.
-#define STATUS_LIGHT_HW 3
 #else
 #define STATUS_LIGHT_HW 0
 #endif
 
 namespace StatusLight {
 
-#if defined(FREENOVE32)
-// The Freenove 3.2": its schematic puts the RGB LED on 22, 16 and 17 (common
-// anode, lit low, like the Sunton's) and GPIO4 on the audio amplifier's
-// enable. Red on 4 would have switched the amp with every breath of the light.
-// Pins from PR #7 (DevOpsDAdams), checked against Freenove's schematic.
-static const int     PIN_R = 22, PIN_G = 16, PIN_B = 17;
-#else
 static const int     PIN_R = 4, PIN_G = 16, PIN_B = 17;
-#endif
 static const uint8_t CH_R  = 3, CH_G  = 4,  CH_B  = 5;
 #if STATUS_LIGHT_HW == 3
 static const uint8_t PIN_ACT = 28;
 #endif
 #if STATUS_LIGHT_HW == 2
-#if defined(NM_CYD_C5)
-static const uint8_t PIN_WS2812 = 27;
-#elif defined(FREENOVE_S3_35)
-static const uint8_t PIN_WS2812 = 40;   // the 3.5", per Freenove's LED sketch
-#elif defined(MEOWKIT)
-static const uint8_t PIN_WS2812 = 38;   // the MeowKit's one WS2812
-#else
 static const uint8_t PIN_WS2812 = 42;
-#endif
 #endif
 
 static const uint32_t TICK_MS        = 20;

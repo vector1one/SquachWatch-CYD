@@ -2,7 +2,6 @@
 #include "ui_watchalert.h"
 #include "theme.h"
 #include "privacy.h"
-#include "squachy.h"
 #include <Arduino.h>
 #include <stdio.h>
 #include <string.h>
@@ -39,21 +38,9 @@ static const char* removeLabel(TFT_eSPI& t, int w) {
 // ---- LOCKED ON (2026-09-27) ---------------------------------------------------
 // Picked from five design studies on a review page (SCOPE, SONAR, HUD,
 // BULLSEYE, OPERATOR) after a first round of three (RED ALERT, WANTED, RADAR):
-// a radar scope that has found the thing you told it to look for, with
-// Squachy beside it on the headphones. The radar's distance is the signal,
+// a radar scope that has found the thing you told it to look for. The radar's distance is the signal,
 // not a direction: the blip's angle is fixed per target, its radius is how
 // strong it is, and its last few positions draw the approach.
-// What Squachy says here, and when the line changed. He used to get one quip
-// ("Back again, huh?") for three seconds from his own mood machine, which was
-// gone before anyone had read it, said nothing about what had happened, and
-// then left him free to wander off and chat about patrols. Here he stands
-// still at the scope and explains, a line every few seconds, round and round
-// until the alert is tapped.
-static uint8_t  s_lineStep = 0;
-static uint32_t s_lineAt   = 0;
-static bool     s_lineFirst = true;
-static char     s_line[96];
-static const uint32_t LINE_MS = 7000;
 
 namespace {
 
@@ -79,7 +66,7 @@ WatchView gather(const DetectionEngine& eng) {
         }
     }
     if (!v.label || !v.label[0]) v.label = "UNKNOWN DEVICE";
-    // Every line this screen draws or has Squachy say goes through v.label.
+    // Every line this screen draws goes through v.label.
     static char pv[40];
     v.label = Privacy::name(v.label, pv, sizeof pv);
     const uint8_t n = eng.watchRssiCount();
@@ -129,11 +116,6 @@ void trendLine(TFT_eSPI& t, int x, int y, const WatchView& v, uint16_t col, bool
     else                  t.fillRect(x0, y + 3, 7, 2, ac);
 }
 
-void headline(TFT_eSPI& t, int cx, int y, const char* msg, uint16_t col) {
-    const int tw = Theme::bangersTextWidth(msg, Theme::BangersSize::MD);
-    Theme::drawBangersOutline(t, cx - tw / 2, y, msg, Theme::BLACK, Theme::BangersSize::MD, 2);
-    Theme::drawBangersText(t, cx - tw / 2, y, msg, col, Theme::BangersSize::MD);
-}
 
 int historyF(const DetectionEngine& eng, float* out, int maxN) {
     const uint8_t n = eng.watchRssiCount();
@@ -209,20 +191,16 @@ void scope(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, const WatchVie
     }
 }
 
-// The scope on the left and Squachy on the right on headphones, running it
-// himself, the two sharing one vertical centre. His speech bubble owns the
-// top of the screen, so LOCKED ON goes under the scope, with the name and
-// the trend beside it.
+// The scope on the left; LOCKED ON, the name and the trend on the right.
 void drawOperator(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, int hintY, bool advance) {
     const int w = t.width(), h = t.height();
     const WatchView v = gather(eng);
     const uint16_t g0 = (uint16_t)0x0120, g1 = (uint16_t)0x0240, g3 = (uint16_t)0x07E0;
-    t.fillRect(0, 0, w, h, g0);
-    for (int x = 0; x < w; x += 20) t.drawFastVLine(x, 0, h, g1);
-    for (int y = 0; y < h; y += 20) t.drawFastHLine(0, y, w, g1);
+    (void)g0; (void)g1;
+    t.fillRect(0, 0, w, h, Theme::BG);
     if (Theme::compact()) {
         // 240x135: the scope on the left, the words in a column beside it,
-        // and Squachy small under them without his bubble.
+        // nothing else.
         const int bandBot = h - 30;
         const int R = (bandBot - 6) / 2;
         const int rcx = 6 + R, rcy = 4 + R;
@@ -235,62 +213,39 @@ void drawOperator(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, int hin
         fitPrint(t, x0, 28, v.label, cw, 1, (uint16_t)0xB7F5, false);
         if (v.haveRssi) trendLine(t, x0, 40, v, g3, false, cw);
         (void)advance; (void)hintY;
-        Squachy::setHeadset(true);
-        Squachy::drawWaving(t, x0 + cw / 2, bandBot - 2, now, 0.55f, nullptr, false, 0, false);
-        Squachy::setHeadset(false);
         return;
     }
     const bool wide = w >= 300;
+    (void)advance;
 
-    // LOCKED ON is 24 rows, plus a gap over the hint; on the large panels the
-    // two body-font lines beside it need 40.
-    const int bandTop = 34, bandBot = hintY - (Theme::large() ? 44 : 32);
+    // The scope on the left; beside it, LOCKED ON, the name and the trend.
+    const int bandTop = 24, bandBot = hintY - 8;
     const int bandH = bandBot - bandTop;
     int R = bandH / 2 - 2;
-    // Narrow screens: the scope gives up width so he still fits beside it.
-    const int maxR = (wide ? w * 30 : w * 28) / 100;
+    const int maxR = w * 25 / 100;
     if (R > maxR) R = maxR;
-    const int rcx = 10 + R, rcy = bandTop + bandH / 2;
+    const int rcx = 8 + R, rcy = bandTop + bandH / 2;
     scope(t, now, eng, v, rcx, rcy, R, wide);
 
-    // Squachy on the same centre line as the scope, sized to the gap beside
-    // it as well as to the scope's height: he is about two thirds as wide as
-    // he is tall.
-    const int gap = w - (rcx + R);
-    const int sx = rcx + R + gap / 2;
-    // Drawn as a cameo, standing still: the live Squachy has his own ideas
-    // about walking off and what to talk about. 53 units runs from the top
-    // of his head to his soles, so his feet go half that below the centre.
-    // A little under the scope's height, so the headset band clears his bubble.
-    int sh = 2 * R - 6;
-    if (sh > gap * 13 / 10) sh = gap * 13 / 10;
-    const float sc = (float)sh / 60.0f;
-    const int feet = rcy + (int)(26.5f * sc);
-    (void)advance;
-    Squachy::setHeadset(true);
-    Squachy::drawWaving(t, sx, feet, now, sc, s_line, now - s_lineAt < 2500, 0, false);
-    Squachy::setHeadset(false);
-    headline(t, rcx, bandBot + 2, "LOCKED ON", g3);
-
-    // Beside the headline: what it is and how strong, then which way.
-    const int nx = rcx + Theme::bangersTextWidth("LOCKED ON", Theme::BangersSize::MD) / 2 + 10;
-    const int nw = w - nx - 6;
-    char nb[40];
-    if (v.haveRssi) snprintf(nb, sizeof nb, "%s  %d dBm", v.label, (int)v.rssi);
-    else            snprintf(nb, sizeof nb, "%s", v.label);
+    const int tx = rcx + R + 14, tw = w - tx - 6;
+    int y = rcy - 30;
+    t.setTextFont(1);
+    t.setTextSize(2);
+    t.setTextColor(g3, Theme::BG);
+    t.setCursor(tx, y);
+    t.print("LOCKED ON");
+    y += 22;
     Theme::bodyFontOn(t);
-    fitPrint(t, nx, bandBot + 4, nb, nw, 1, (uint16_t)0xB7F5, false);
+    fitPrint(t, tx, y, v.label, tw, 1, Theme::WHITE, false);
+    y += t.fontHeight() + 4;
     if (v.haveRssi) {
-        const char* word = v.trend > 0 ? "CLOSER" : v.trend < 0 ? "FURTHER" : "HOLDING";
-        const uint16_t ac = v.trend > 0 ? (uint16_t)0xF920 : v.trend < 0 ? g3 : (uint16_t)0xB7F5;
-        const int ay = bandBot + 8 + t.fontHeight();
-        if (v.trend > 0)      t.fillTriangle(nx, ay + 7, nx + 6, ay + 7, nx + 3, ay, ac);
-        else if (v.trend < 0) t.fillTriangle(nx, ay, nx + 6, ay, nx + 3, ay + 7, ac);
-        else                  t.fillRect(nx, ay + 3, 7, 2, ac);
-        t.setTextSize(1);
-        t.setTextColor(g3);
-        t.setCursor(nx + 10, ay);
-        t.print(word);
+        char db[16];
+        snprintf(db, sizeof db, "%d dBm", (int)v.rssi);
+        t.setTextColor(Theme::WHITE, Theme::BG);
+        t.setCursor(tx, y);
+        t.print(db);
+        y += t.fontHeight() + 4;
+        trendLine(t, tx, y, v, g3, false, tw);
     }
     Theme::bodyFontOff(t);
 }
@@ -299,8 +254,6 @@ void drawOperator(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, int hin
 
 void uiWatchAlertInit(TFT_eSPI& t) {
     t.fillRect(0, 0, t.width(), t.height(), Theme::BLACK);
-    s_lineStep = 0;
-    s_lineFirst = true;
 }
 
 void uiWatchAlertTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool advance) {
@@ -310,31 +263,6 @@ void uiWatchAlertTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, boo
     // The hint sits clear of the button by the font height plus a gap: the
     // body font's, 16 rows on the large panels.
     const int hintY = h - REMOVE_H - 10 - (Theme::large() ? 16 : 8) - 6;
-    // The next line, on the pass that advances (see advance).
-    if (advance && (s_lineFirst || now - s_lineAt >= LINE_MS)) {
-        const WatchView v = gather(eng);
-        switch (s_lineStep) {
-            case 0:
-                snprintf(s_line, sizeof s_line, "Heads up! The %s you're watching is back in range.", v.label);
-                break;
-            case 1:
-                snprintf(s_line, sizeof s_line, "%s",
-                         v.trend > 0 ? "It's getting closer. The nearer the middle, the nearer to you."
-                       : v.trend < 0 ? "It's moving away. The dot drifts out as it goes."
-                                     : "It's holding still. The nearer the middle, the nearer to you.");
-                break;
-            default:
-#if defined(SQW_SMALL)
-                snprintf(s_line, sizeof s_line, "BACK closes this. The button stops watching it.");
-#else
-                snprintf(s_line, sizeof s_line, "Tap anywhere to close this. The button stops watching it.");
-#endif
-                break;
-        }
-        s_lineStep = (uint8_t)((s_lineStep + 1) % 3);
-        s_lineAt = now;
-        s_lineFirst = false;
-    }
     drawOperator(t, now, eng, hintY, advance);
     if (Theme::compact()) {
         int bx, by, bw, bh;
@@ -342,11 +270,7 @@ void uiWatchAlertTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, boo
         Theme::drawButton(t, bx, by, bw, bh, removeLabel(t, bw), false, 1);
         return;
     }
-#if defined(SQW_SMALL)
-    const char* tapMsg = "BACK to dismiss";
-#else
     const char* tapMsg = "tap anywhere to dismiss";
-#endif
     Theme::bodyFontOn(t);
     t.setTextColor(Theme::WHITE);
     t.setCursor((w - t.textWidth(tapMsg)) / 2, hintY);

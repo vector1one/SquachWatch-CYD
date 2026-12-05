@@ -1,18 +1,11 @@
 #include "frame_push.h"
-#if defined(MEOWKIT)
-#include "meowkit_board.h"   // panelResync(): its CS is an expander pin, held low
-#endif
 #include <TFT_eSPI.h>
-#if defined(NM_CYD_C5)
-#include <soc/pcr_reg.h>
-#endif
 #if defined(NM_CYD_C5) || SQW_PUSH_DMA_ONLY
 #include <esp_heap_caps.h>
 #include <driver/spi_master.h>
 #include <string.h>
 #endif
 #if SQW_PUSH_QSPI
-#include "st77922_qspi.h"
 #elif defined(NM_CYD_C5) || SQW_PUSH_DMA_ONLY
 // The driver's device handle: a global in the processor port the library
 // compiles in, outside any namespace.
@@ -68,22 +61,12 @@ static uint32_t s_rowHash[MAX_ROWS];
 #ifndef SQW_C5_FLIP_DIAG
 #define SQW_C5_FLIP_DIAG 0
 #endif
-#if defined(NM_CYD_C5) && SQW_C5_FLIP_DIAG
-static uint32_t s_rowHash2[MAX_ROWS];
-static uint32_t s_flipRows = 0, s_flipFrames = 0;
-#endif
 static bool     s_valid   = false;
 static int32_t  s_validW  = 0, s_validH = 0;
 static uint32_t s_frameNo = 0;
 static int32_t  s_lastRows = 0;
-#if defined(CYD35)
-static uint32_t s_hashUs = 0, s_wireUs = 0;
-#define SQW_PUSH_CLOCK(v) const uint32_t v = micros()
-#define SQW_PUSH_CHARGE(acc, v) acc += micros() - (v)
-#else
 #define SQW_PUSH_CLOCK(v) ((void)0)
 #define SQW_PUSH_CHARGE(acc, v) ((void)0)
-#endif
 
 static bool s_ready   = false;
 static bool s_enabled = true;
@@ -107,15 +90,9 @@ bool available() { return s_ready; }
 void setEnabled(bool on) { s_enabled = on; }
 bool enabled() { return s_ready && s_enabled; }
 void invalidate() { s_valid = false; }
-#if defined(CYD35)
-void newFrame() { s_lastRows = 0; s_hashUs = 0; s_wireUs = 0; }
-uint32_t hashUs() { return s_hashUs; }
-uint32_t wireUs() { return s_wireUs; }
-#else
 void newFrame() { s_lastRows = 0; }
 uint32_t hashUs() { return 0; }
 uint32_t wireUs() { return 0; }
-#endif
 int32_t lastRows() { return s_lastRows; }
 
 // FNV-1a over a row, a word at a time. Rows are a multiple of four bytes on
@@ -148,15 +125,7 @@ static inline uint32_t rowHash(const uint8_t* row, int32_t w) {
 // deliberately bypasses the library to overlap conversion with the wire, did
 // not. Cost is one register write and one poll per 32-pixel burst, on the one
 // chip that needs it; every other board compiles this away to nothing.
-#if defined(CONFIG_IDF_TARGET_ESP32C5)
-    #define SQW_SPI_LATCH()                                            \
-        do {                                                           \
-            WRITE_PERI_REG(SPI_CMD_REG(SPI_PORT), SPI_UPDATE);         \
-            while (READ_PERI_REG(SPI_CMD_REG(SPI_PORT)) & SPI_UPDATE) {} \
-        } while (0)
-#else
     #define SQW_SPI_LATCH() do { } while (0)
-#endif
 
 // 32 pixels into 16 words, in the order the FIFO sends them: two pixels per
 // word, the first pixel in the low half.
@@ -386,14 +355,6 @@ static bool pushDma(TFT_eSPI& tft, int32_t w) {
         return false;
     }
     tft.setSwapBytes(false);                 // the table is already in wire order
-#if defined(MEOWKIT)
-    // initDMA() set the bus up again, and the MeowKit's panel is selected for
-    // good, so any edge that cost it went straight in as a stray bit: every
-    // frame after it arrived out of step, a black screen behind a working
-    // backlight (seen 2026-11-29). A CS high-low resets the panel's serial
-    // input, as every transfer does on the boards whose CS is a GPIO.
-    MeowKit::panelResync();
-#endif
     s_bounceW  = w;
     s_dmaState = 1;
     Serial.printf("[push] DMA on: %d-row chunks of %u bytes, heap %lu\n",
@@ -467,16 +428,6 @@ static int32_t pushRowsDma(TFT_eSPI& tft, const uint8_t* p, int32_t w, int32_t r
         if (s_busWanted && rows > 0) break;   // the radio is waiting: let it in after this chunk
     }
     if (inFlight) { spi_transaction_t* done = nullptr; spi_device_get_trans_result(dmaHAL, &done, portMAX_DELAY); }
-#if defined(NM_CYD_C5)
-    // Back to CPU mode before the library writes a register again. The
-    // driver leaves the engine's DMA enables set, and a register-fed
-    // transfer with DMA_TX_ENA on waits for descriptors that never come:
-    // that was the hang after the first chunk (2026-10-02).
-    CLEAR_PERI_REG_MASK(SPI_DMA_CONF_REG(SPI_PORT), SPI_DMA_TX_ENA | SPI_DMA_RX_ENA);
-    SET_PERI_REG_MASK(SPI_DMA_CONF_REG(SPI_PORT), SPI_BUF_AFIFO_RST | SPI_DMA_AFIFO_RST);
-    CLEAR_PERI_REG_MASK(SPI_DMA_CONF_REG(SPI_PORT), SPI_BUF_AFIFO_RST | SPI_DMA_AFIFO_RST);
-    SQW_SPI_LATCH();
-#endif
     // On the S3 the library's own post-transfer callback (dma_end_callback in
     // its S3 processor port) clears SPI_DMA_CONF_REG after every transaction,
     // so its register-fed writes work again without any help from here.
@@ -484,48 +435,6 @@ static int32_t pushRowsDma(TFT_eSPI& tft, const uint8_t* p, int32_t w, int32_t r
 }
 #endif  // !SQW_PUSH_QSPI
 #endif  // SQW_PUSH_DMA
-
-#if defined(NM_CYD_C5)
-
-// 0 selects the undivided module clock; 1..63 divide it by N+1.
-#ifndef SQW_C5_SPI_DIV
-#define SQW_C5_SPI_DIV 0
-#endif
-// 1 sources the module clock from PLL_F160M/2 (80 MHz) instead of the 48 MHz
-// crystal. Set to 0 to stay on the crystal: still 3x stock, and the fallback
-// if a panel turns out not to like 80 MHz. The symptom of too fast is torn or
-// speckled rows, never a blank screen.
-#ifndef SQW_C5_SPI_PLL
-#define SQW_C5_SPI_PLL 1
-#endif
-
-static inline uint32_t sqwC5SpiClockRaise() {
-    const uint32_t pcr = READ_PERI_REG(PCR_SPI2_CLKM_CONF_REG);
-#if SQW_C5_SPI_PLL
-    WRITE_PERI_REG(PCR_SPI2_CLKM_CONF_REG,
-                   (pcr & ~(0x3u << 20) & ~(0xFFu << 12)) | (1u << 20) | (1u << 12));
-#endif
-#if SQW_C5_SPI_DIV == 0
-    WRITE_PERI_REG(SPI_CLOCK_REG(SPI_PORT), 1u << 31);   // SPI_CLK_EQU_SYSCLK
-#else
-    WRITE_PERI_REG(SPI_CLOCK_REG(SPI_PORT),
-                   (((uint32_t)SQW_C5_SPI_DIV & 0x3F) << 12) |
-                   ((((uint32_t)SQW_C5_SPI_DIV / 2) & 0x3F) << 6) |
-                   ((uint32_t)SQW_C5_SPI_DIV & 0x3F));
-#endif
-    SQW_SPI_LATCH();
-    return pcr;
-}
-
-static inline void sqwC5SpiClockRestore(uint32_t pcr) {
-#if SQW_C5_SPI_PLL
-    WRITE_PERI_REG(PCR_SPI2_CLKM_CONF_REG, pcr);
-#else
-    (void)pcr;
-#endif
-}
-
-#endif
 
 static uint32_t gcd32(uint32_t a, uint32_t b) { while (b) { uint32_t t = a % b; a = b; b = t; } return a; }
 
@@ -563,20 +472,9 @@ static bool pushNow(TFT_eSPI& tft, const uint8_t* src, int32_t w, int32_t h, int
     for (int32_t r = 0; r < h; r++) {
         const uint32_t hv = rowHash(src + (size_t)r * (size_t)w, w);
         changed[r] = full || hv != s_rowHash[y + r];
-#if defined(NM_CYD_C5) && SQW_C5_FLIP_DIAG
-        if (s_valid && hv != s_rowHash[y + r] && hv == s_rowHash2[y + r]) s_flipRows++;
-        s_rowHash2[y + r] = s_rowHash[y + r];
-#endif
         s_rowHash[y + r] = hv;
         if (changed[r]) nChanged++;
     }
-#if defined(NM_CYD_C5) && SQW_C5_FLIP_DIAG
-    if (++s_flipFrames == 300) {
-        Serial.printf("[push] rows that went A,B,A in 300 frames: %lu%s\n", (unsigned long)s_flipRows,
-                      s_flipRows ? "  <-- a screen may be drawing on the frame before" : "");
-        s_flipRows = 0; s_flipFrames = 0;
-    }
-#endif
     SQW_PUSH_CHARGE(s_hashUs, tHash);
     if (nChanged) {
         SQW_PUSH_CLOCK(tWire);
@@ -603,15 +501,6 @@ static bool pushNow(TFT_eSPI& tft, const uint8_t* src, int32_t w, int32_t h, int
         // No register push on this chip: the caller's pushSprite() instead.
         if (!dma) { tft.endWrite(); return false; }
 #endif
-#endif
-#if defined(NM_CYD_C5)
-        // The clock raise even by DMA: startWrite() has just set the SPI
-        // clock register to the library's 20 MHz, and the driver programs
-        // its own 80 MHz only when a different device last had the bus --
-        // with one device it never does again, and its transfers ran at the
-        // library's clock (28 Mbit/s measured, 1.45 ms per 2,560 pixels).
-        // Inside the transaction, after beginTransaction has had its say.
-        const uint32_t c5pcr = sqwC5SpiClockRaise();
 #endif
 #if SQW_PUSH_DMA && !SQW_PUSH_QSPI
         // The bus for the whole frame: the driver's per-transfer lock is a
@@ -701,12 +590,7 @@ static bool pushNow(TFT_eSPI& tft, const uint8_t* src, int32_t w, int32_t h, int
 #endif  // !SQW_PUSH_DMA_ONLY
         }
 #if SQW_PUSH_DMA && !SQW_PUSH_QSPI
-#if !defined(TDECK_PLUS) && !defined(FREENOVE_S3) && !defined(MEOWKIT)   // the MeowKit: two cores, as the Freenove
         if (dma) { s_pushHolds = false; spi_device_release_bus(dmaHAL); }
-#endif
-#endif
-#if defined(NM_CYD_C5)
-        sqwC5SpiClockRestore(c5pcr);
 #endif
 #if !SQW_PUSH_QSPI
         tft.endWrite();

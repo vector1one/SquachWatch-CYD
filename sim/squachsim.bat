@@ -7,13 +7,13 @@ REM instead of hand-writing the wsl/bash/mnt-path incantation.
 REM
 REM   squachsim clear
 REM   squachsim alert out\alert.png --portrait
-REM   squachsim clear out\fire.png --bg 6
+REM   squachsim settings out\settings.png --frames 20
 REM   squachsim --list
 setlocal enabledelayedexpansion
 
 if "%~1"=="--list" (
-    echo screens: clear log alert settings diary hunt rawscan watchalert colorcheck boot
-    echo options: --portrait  --bg N  --theme N  --frames N  --onboard
+    echo screens: clear log alert settings hunt rawscan watchalert colorcheck sysprops boot
+    echo options: --portrait  --frames N  --sequence N
     exit /b 0
 )
 

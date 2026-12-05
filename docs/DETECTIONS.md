@@ -1,6 +1,6 @@
 # Detection signatures — provenance and confidence
 
-This file documents every signature SquachWatch-CYD matches, with
+This file documents every signature CyberSpy matches, with
 the source it came from, the confidence level, and any caveats.
 
 Confidence:
@@ -28,8 +28,8 @@ Flock-You's field list and DeFlock, all Low because other kit uses the
 same modules.
 
 Seventeen Espressif blocks used to sit here as well. Espressif makes the
-chip in every ESP32, this board and every other SquachWatch included, so
-they named all of those a Flock camera; two SquachWatches in a room
+chip in every ESP32, this board and every other CyberSpy included, so
+they named all of those a Flock camera; two CyberSpyes in a room
 flagged each other as ALPR cameras. They came out in v1.38.0, after the
 projects that test at real Flock sites stopped trusting them. One prefix
 from Flock-You's list was left out on purpose: `48:27:EA` is registered
@@ -315,7 +315,7 @@ and `28:57:BE` was "Reolink" and is Hikvision's.
 **And one the audit graded instead of checking.** `BC:DD:C2` was
 labelled "Arlo" and graded Low. It is registered to **Espressif**, so
 it matched ESP32s -- dev boards, ESPHome sensors, smart plugs, and
-SquachWatch itself -- as covert cameras, while no real Arlo was ever
+CyberSpy itself -- as covert cameras, while no real Arlo was ever
 matched, because none of Arlo Technology's own three blocks
 (`FC:9C:98`, `48:62:64`, `A4:11:62`) were in the table at all. They are
 now, at High, and the Espressif row is gone. Note that this is the
@@ -560,7 +560,7 @@ that no locally-administered row is ever graded above Low.
 ### What is deliberately NOT in this bucket
 
 **Bare Espressif and other generic silicon.** A nyanBOX, an ESP32 Marauder,
-an M5Stack and a SquachWatch are the same chip. The Espressif prefixes
+an M5Stack and a CyberSpy are the same chip. The Espressif prefixes
 that once sat under `FLOCK` came out for exactly that reason, and they
 are not coming back here. HACKER takes exact signatures only, and that is
 what makes it worth alerting on.
@@ -655,8 +655,7 @@ routers named `veh` plus the unit number, and whose county does the same.
   refused; under three is saved with a warning.
 - High confidence because the match is exact. What it means is the owner's
   call: anyone can name a router anything.
-- No DEX card, not on the BINGO card and not in TYPE FILTER: the list is
-  its own switch. While the list has anything in it, MINE takes the main
+- Not in TYPE FILTER: the list is its own switch. While the list has anything in it, MINE takes the main
   screen's twelfth counter and beacons (if on) fold into TRACKER.
 - Never shared with the squad: the label is the owner's own words.
 
@@ -774,7 +773,7 @@ which is how most trackers advertise, not only in the UUID list.
 **Fixed**
 
 - The seventeen Espressif blocks filed as "Flock-ESP32" are gone. They named
-  every ESP32 a Flock camera, every SquachWatch included; field-tested projects
+  every ESP32 a Flock camera, every CyberSpy included; field-tested projects
   no longer trust them.
 - `0xFEAA` on its own was any Eddystone shop beacon. Google trackers are now
   matched on Find Hub's own frame types instead.

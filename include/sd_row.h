@@ -20,8 +20,8 @@ namespace SdRow {
 // The buffer a caller gives line().
 constexpr size_t ROW_MAX = 144;
 
-// "/squachwatch-YYYYMMDD.log" for a local day number (days since 1970), or
-// "/squachwatch-nodate.log" for 0. False if it did not fit.
+// "/cyberspy-YYYYMMDD.log" for a local day number (days since 1970), or
+// "/cyberspy-nodate.log" for 0. False if it did not fit.
 bool fileName(char* out, size_t n, uint32_t localDay);
 
 // Signed decimal degrees from degrees x 10^7, with `decimals` places (1..7).

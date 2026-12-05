@@ -1,11 +1,11 @@
 // SquachWatch-CYD — the SquachMesh menu. See include/ui_meshmenu.h.
+#include "board_name.h"
 #include "ui_meshmenu.h"
 
 #if SQUACH_MESH
 
 #include "theme.h"
 #include "settings.h"
-#include "squachy.h"
 #include "detection.h"
 #include "meshtalk.h"
 #include <Arduino.h>
@@ -85,12 +85,10 @@ void uiMeshMenuTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool 
 
     // Same knocked-back backdrop the other sub-screens use, so this reads as
     // part of the device rather than as a dialog bolted on.
-    Theme::Palette saved = Theme::dimPaletteForOverlay(150);
     Theme::drawActiveBackground(t, now, 0, h, eng, advance);
-    Theme::restorePalette(saved);
     Theme::dimRegion(t, 0, 0, w, h, 128);
 
-    Theme::drawListHeading(t, "SQUACHMESH", Theme::VAPOR_PINK);
+    Theme::drawListHeading(t, "CYBERMESH", Theme::VAPOR_PINK);
 
     int top, rowH;
     geom(t, top, rowH);
@@ -99,8 +97,8 @@ void uiMeshMenuTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool 
     if (g_scroll < 0) g_scroll = 0;
     auto rowY = [&](int k) { return (k < g_scroll || k >= g_scroll + vis) ? -1 : top + (k - g_scroll) * rowH; };
 
-    const char* nm = Squachy::customName();
-    if (!nm) nm = Squachy::nickname();
+    const char* nm = BoardName::custom();
+    if (!nm) nm = "NOT SET";
 
     // Transmit is coloured by state rather than just labelled, because it is
     // the row with a consequence: green reads as "you are visible to anybody
@@ -136,9 +134,7 @@ void uiMeshMenuTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool 
     row(t, w, rowY(6), rowH, "PHRASE",
         MeshTalk::havePhrase() ? "SET >" : "NONE >",
         MeshTalk::havePhrase() ? Theme::VAPOR_YELLOW : Theme::W95_SHADOW);
-#if !defined(STICKS3)   // naming him means a keyboard: not on two buttons
     row(t, w, rowY(7), rowH, "NAME",     nm, Theme::VAPOR_YELLOW);
-#endif
 
     // One line saying what the two switches actually mean together, because
     // "DETECT off, TRANSMIT on" is not self-evidently "they can see you but
@@ -175,19 +171,6 @@ void uiMeshMenuTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool 
     if (!below) {
         const bool warn = mnote && strcmp(mnote, "Messages: reading and replying.") != 0;
         const char* one = warn ? mnote : note;
-#if defined(SQW_SMALL)
-        // 240 wide: the long notes ran over the heading. Same news, shorter.
-        if (t.textWidth(one) > w - 16 - 6 * 11) {
-            one = !warn ? (d && x ? "See them. Seen by them."
-                         : d      ? "You see them. Hidden."
-                         : x      ? "They see you. You don't."
-                                  : "Off. Nothing in or out.")
-                : !MeshTalk::selfTestOk()   ? "Msgs: crypto test failed."
-                : !MeshTalk::havePhrase()   ? "Msgs need a phrase."
-                : !Settings::meshDetect()   ? "Msgs need DETECT on."
-                                            : "Msgs: read only.";
-        }
-#endif
         t.setTextColor(warn ? Theme::AMBER : Theme::W95_LIGHT, Theme::BG);
         t.setCursor(w - 8 - t.textWidth(one), Theme::listHeadingY(t));
         t.print(one);
@@ -205,9 +188,6 @@ MeshMenuRow uiMeshMenuHitTest(TFT_eSPI& t, int x, int y, int screenW, int screen
     if ((y - top) / rowH >= vis) return MeshMenuRow::NONE;
     const int idx = (y - top) / rowH + g_scroll;
     if (idx < 0 || idx >= (int)ROW_N) return MeshMenuRow::NONE;
-#if defined(STICKS3)
-    if ((MeshMenuRow)idx == MeshMenuRow::NAME) return MeshMenuRow::NONE;
-#endif
     return (MeshMenuRow)idx;
 }
 
