@@ -1,4 +1,4 @@
-# SquachWatch-CYD PC emulator
+# CyberSpy PC emulator
 
 Runs the firmware's **real** UI code natively on a PC, so layout work and
 navigation bugs don't need a build -> flash -> squint-at-the-device cycle.
@@ -19,7 +19,7 @@ make -j8
 The screens you see are drawn by the actual `theme.cpp`
 and `ui_*.cpp` from `src/` -- not a reimplementation -- so what renders
 here is what the device draws, and it can't drift out of sync with the
-firmware. Nothing is vendored: point `SQUACHWATCH=` at any checkout and
+firmware. Nothing is vendored: point `CYBERSPY=` at any checkout and
 it renders whatever that branch currently has.
 
 ## Requirements
@@ -47,7 +47,7 @@ squachsim --list                         # screens and options
 Or drive WSL directly if you prefer:
 
 ```
-wsl -e bash -lc 'cd /mnt/<drive>/path/to/SquachWatch-Sim && make && ./squachsim clear out/clear.png'
+wsl -e bash -lc 'cd /mnt/<drive>/path/to/CyberSpy-Sim && make && ./squachsim clear out/clear.png'
 ```
 
 ## GUI

@@ -172,7 +172,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           NAME="$(sed -n '1s/^<!-- name: \(.*\) -->$/\1/p' ".github/release-notes/${{ steps.ver.outputs.tag }}.md")"
-          TITLE="SquachWatch-CYD ${{ steps.ver.outputs.tag }}"
+          TITLE="CyberSpy ${{ steps.ver.outputs.tag }}"
           if [ -n "$NAME" ]; then TITLE="$TITLE \"$NAME\""; fi
           gh release create "${{ steps.ver.outputs.tag }}" \
             --title "$TITLE" \

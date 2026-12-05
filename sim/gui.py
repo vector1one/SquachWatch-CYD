@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Browser GUI for SquachWatch-Sim.
+"""Browser GUI for CyberSpy-Sim.
 
 Runs inside WSL (where the emulator binaries live) and serves a page the
 Windows browser can open -- which sidesteps the fact that Windows 10 has
@@ -44,7 +44,7 @@ BINARY = os.path.join(HERE, "squachsim")
 LIVE_BINARY = os.path.join(HERE, "squachsim-live")
 
 # Same default the Makefile uses -- the two repos sit side by side.
-SQUACHWATCH = os.environ.get("SQUACHWATCH", os.path.dirname(HERE))
+CYBERSPY = os.environ.get("CYBERSPY", os.path.dirname(HERE))
 
 # The live device's NVS. A real directory rather than a temp one on
 # purpose: settings, pet counts and "has seen the walkthrough" survive a
@@ -72,7 +72,7 @@ def detection_types():
     UNKNOWN and COUNT are dropped -- neither is a thing you can trigger.
     """
     try:
-        path = os.path.join(SQUACHWATCH, "include", "state.h")
+        path = os.path.join(CYBERSPY, "include", "state.h")
         with open(path, encoding="utf-8", errors="replace") as f:
             src = f.read()
         block = re.search(r"enum class DetectionType\s*:[^{]*\{(.*?)\}", src, re.S).group(1)
@@ -263,7 +263,7 @@ DEVICE = LiveDevice()
 def rebuild():
     """Recompile both binaries against the current firmware checkout.
 
-    The emulator compiles SquachWatch-CYD's sources directly, so a
+    The emulator compiles CyberSpy's sources directly, so a
     rebuild here picks up whatever that tree currently says -- which is
     the point: edit firmware, press the button, see it. Without this the
     loop was edit, kill the GUI, make, restart the GUI, re-navigate.
@@ -299,7 +299,7 @@ def live_step(params):
     if trig != "":
         rssi = params.get("rssi", [""])[0]
         cmds.append("T %d %d" % (int(trig), int(rssi) if rssi else 0))
-    # The virtual SquachMesh peer: one command per request, as its panel
+    # The virtual CyberMesh peer: one command per request, as its panel
     # sends them. See sim/meshsim.h for the language.
     mesh = params.get("mesh", [""])[0]
     if mesh:
@@ -323,7 +323,7 @@ def live_step(params):
 
 PAGE = """<!doctype html>
 <meta charset="utf-8">
-<title>SquachWatch-Sim</title>
+<title>CyberSpy-Sim</title>
 <style>
   :root { color-scheme: dark; }
   body { margin:0; background:#0a000f; color:#e8e8ff;
@@ -364,7 +364,7 @@ PAGE = """<!doctype html>
 </style>
 
 <header>
-  <h1>SQUACHWATCH-SIM</h1>
+  <h1>CYBERSPY-SIM</h1>
   <span class="sub">real firmware UI code, rendered natively &mdash; no device</span>
   <span class="tabs">
     <button id="tabLive" class="on">Live</button>
@@ -401,10 +401,10 @@ PAGE = """<!doctype html>
              min="-110" max="-20" step="1">
       <button id="trigBtn">Trigger</button>
     </div>
-    <label>A SquachWatch nearby</label>
+    <label>A CyberSpy nearby</label>
     <div class="row">
       <button id="meshHere">Bring it nearby</button>
-      <button id="meshSetup" class="ghost" title="Emulator only: accepts the warning, turns DETECT, TRANSMIT and MESSAGES on and sets a phrase">Set up SquachMesh</button>
+      <button id="meshSetup" class="ghost" title="Emulator only: accepts the warning, turns DETECT, TRANSMIT and MESSAGES on and sets a phrase">Set up CyberMesh</button>
     </div>
     <div class="row">
       <select id="meshOutfit" title="Outfit"></select>
@@ -426,8 +426,8 @@ PAGE = """<!doctype html>
     </div>
     <div id="meshStatus" class="hint"></div>
     <p class="hint">
-      A second SquachWatch that only exists in the emulator (sim/meshsim.cpp).
-      It feeds real SquachMesh adverts and message frames into the firmware's
+      A second CyberSpy that only exists in the emulator (sim/meshsim.cpp).
+      It feeds real CyberMesh adverts and message frames into the firmware's
       own Mesh code, so it turns up exactly when a board would. Its look is
       copied once, on arrival, as on a board: to see a new outfit or name,
       send it away, let it leave, and bring it back. Set up is emulator-only
@@ -696,7 +696,7 @@ $('trigBtn').onclick = () => {
 function meshHint(s) {
   if (!s.present) return ['Nobody nearby. Bring it nearby to start a visit.'];
   if (!s.detect) return ['It is in range, but your DETECT is off, so the board cannot see it.',
-                         'Settings > SQUACHMESH > DETECT, or Set up.'];
+                         'Settings > CYBERMESH > DETECT, or Set up.'];
   if (!s.visiting) return ['In range. It turns up with its next advert.'];
   const out = ['Visiting your main screen.'];
   if (s.sending) {
@@ -716,7 +716,7 @@ function meshLines(el, lines) {
   el.replaceChildren(...lines.map(t => Object.assign(document.createElement('div'), {textContent: t})));
 }
 
-/* --------------------------- SquachMesh ---------------------------- */
+/* --------------------------- CyberMesh ---------------------------- */
 // The virtual peer in sim/meshsim.cpp. Commands ride the same queue as a
 // touch, so each lands between two loop() iterations like everything else,
 // and its status comes back on every frame in X-Mesh.
@@ -952,7 +952,7 @@ if __name__ == "__main__":
         raise SystemExit(f"{LIVE_BINARY} not found -- run `make live` first")
     DEVICE.start()
     with Server(("0.0.0.0", PORT), Handler) as httpd:
-        print(f"SquachWatch-Sim GUI on http://localhost:{PORT}  (ctrl-c to stop)")
+        print(f"CyberSpy-Sim GUI on http://localhost:{PORT}  (ctrl-c to stop)")
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:

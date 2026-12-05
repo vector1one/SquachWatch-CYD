@@ -119,7 +119,7 @@ uint8_t percent() {
     return x ? (uint8_t)((uint64_t)bytesReceived() * 100 / x) : 0;
 }
 const char* failureText() { return "Cancelled. Nothing was changed."; }
-const char* deviceName()  { return "SquachWatch-E5E6"; }
+const char* deviceName()  { return "CyberSpy-E5E6"; }
 uint32_t    pairingCode() { return 482913; }
 
 }  // namespace OtaBle

@@ -361,7 +361,7 @@ Reply get(WiFiClient& c, const char* file, uint32_t timeoutMs) {
         c.stop();
         r = Reply();
         if (!connectSite(c, timeoutMs > 20000 ? 20000 : timeoutMs)) { noteWhy(r); return r; }
-        const size_t sent = c.printf("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: SquachWatch/%s\r\nConnection: close\r\n\r\n",
+        const size_t sent = c.printf("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: CyberSpy/%s\r\nConnection: close\r\n\r\n",
                                      path, s_host, FIRMWARE_VERSION);
         char line[128];
         const uint32_t tw = millis();

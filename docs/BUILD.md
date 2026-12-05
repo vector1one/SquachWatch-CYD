@@ -1,4 +1,4 @@
-# Building SquachWatch-CYD
+# Building CyberSpy
 
 The friendliest possible walkthrough. If you have a CYD board and
 a computer, you can flash this in about ten minutes.
@@ -45,7 +45,7 @@ pipx install platformio
 ## Get the code
 
 ```sh
-git clone https://github.com/skizzophrenic/SquachWatch-CYD
+git clone https://github.com/vector1one/SquachWatch-CYD
 cd SquachWatch-CYD
 ```
 
@@ -81,7 +81,7 @@ then `cyd-ili9341`.
 ## Build and flash
 
 **From VS Code:**
-1. Open the `SquachWatch-CYD` folder (File → Open Folder).
+1. Open the `CyberSpy` folder (File → Open Folder).
 2. Click the PlatformIO sidebar icon (the alien-head).
 3. Under "Project Tasks" → "cyd-fast" (or your board's environment) →
    "General" → click **Upload**.
@@ -136,7 +136,7 @@ To verify the detector works:
   tool to broadcast a Flock probe request on a second ESP32.
 
 If a microSD card is inserted (and FAT32-formatted), every detection
-is also written to `squachwatch-<day>.log` on the card.
+is also written to `cyberspy-<day>.log` on the card.
 
 ## Troubleshooting
 

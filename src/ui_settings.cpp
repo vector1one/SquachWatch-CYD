@@ -1131,7 +1131,7 @@ static void rowContent(SettingsRow r, const DetectionEngine& eng, char* valBuf, 
             break;
         }
         case SettingsRow::SQUACHMESH:
-            label = "SQUACHMESH";
+            label = "CYBERMESH";
             value = Settings::meshSummary();
             break;
 #endif

@@ -78,7 +78,7 @@ static void printFit(TFT_eSPI& t, const char* s, int maxW) {
 // Held to 36 characters. Portrait is 240 wide and these start 8 in, so 38 is
 // the most that fits; the first versions ran to 41 and lost their last words
 // off the edge -- "you can read, not repl" -- which the emulator caught.
-const char* const NEED_PHRASE  = "Set a phrase: SQUACHMESH > PHRASE.";
+const char* const NEED_PHRASE  = "Set a phrase: CYBERMESH > PHRASE.";
 const char* const TRANSMIT_OFF = "TRANSMIT off: can read, not reply.";
 const char* const SENDING      = "Sending, for thirty seconds.";
 const char* const SEND_FAILED  = "Could not send. Try again.";

@@ -25,7 +25,7 @@ void uiBootTick(TFT_eSPI& t, uint32_t now) {
     t.setTextFont(1);
     t.setTextSize(2);
     t.setTextColor(Theme::GREEN, Theme::BG);
-    const char* title = "SQUACHWATCH";
+    const char* title = "CYBERSPY";
     t.setCursor((w - t.textWidth(title)) / 2, h / 2 - 28);
     t.print(title);
     t.setTextSize(1);

@@ -32,7 +32,7 @@ A little. Everything that goes out:
 | Bluetooth scan requests (active scanning, to get device names) | While detecting, only when the room is quiet | No switch |
 | A short WiFi connection at boot to check for updates and set the clock | Every boot, only with a saved network | **UPDATE CHECK** off (Settings → SYSTEM), or remove saved networks |
 | WiFi for an update | Only when you start one or accept a squad update | Don't start one; **REMOTE UPDATE** off |
-| SquachMesh adverts (fixed address and board name, every 1.5 s) | Only with **TRANSMIT** on | Off by default |
+| CyberMesh adverts (fixed address and board name, every 1.5 s) | Only with **TRANSMIT** on | Off by default |
 | HUMAN SENSING pings to your router | Only while that screen is open | Leave the screen |
 
 The WiFi detector and the manual WiFi scan are passive: they send no probe
@@ -46,7 +46,7 @@ active without a documented reason.
 - **microSD**: a daily CSV file of detections, if a card is inserted. GPS
   builds with WARDRIVE on also write a WiGLE CSV.
 - **Settings**: the ignore list, up to six saved WiFi networks, and the
-  SquachMesh phrase and key if you use it.
+  CyberMesh phrase and key if you use it.
 
 Nothing leaves the board unless you plug it in and ask for it.
 

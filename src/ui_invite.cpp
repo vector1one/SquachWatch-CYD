@@ -166,7 +166,7 @@ void uiInviteTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng) {
         case InviteState::FAILED:
             if (s_showPhrase) {
                 centred(t, y, Theme::WHITE, "Read this out. They type it");
-                centred(t, y + Theme::bodyY(12), Theme::WHITE, "under SQUACHMESH, PHRASE.");
+                centred(t, y + Theme::bodyY(12), Theme::WHITE, "under CYBERMESH, PHRASE.");
                 // Five words on two lines, big enough to read across a table.
                 {
                     const char* p = MeshTalk::phrase();

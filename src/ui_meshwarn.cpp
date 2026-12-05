@@ -60,7 +60,7 @@ const uint16_t WARN_RED = 0xA000;
 void drawAsWindow(TFT_eSPI& t) {
     const int w = t.width(), h = t.height();
     const int wx = WIN_M, ww = w - 2 * WIN_M;
-    int y = Theme::drawWin95Window(t, wx, WIN_M, ww, h - 2 * WIN_M, "SquachMesh");
+    int y = Theme::drawWin95Window(t, wx, WIN_M, ww, h - 2 * WIN_M, "CyberMesh");
     const int tx = wx + 12, tw = ww - 24;
     t.setTextWrap(false);
 
@@ -91,7 +91,7 @@ void drawAsWindow(TFT_eSPI& t) {
     buttonGeom(t, yesX, noX, by);
     // The question, in bold the way Win95 drew one: the same word twice, a
     // pixel apart.
-    const char* q = "Turn on SquachMesh?";
+    const char* q = "Turn on CyberMesh?";
     const int qx = (w - t.textWidth(q)) / 2, qy = by - t.fontHeight() - 8;
     t.setCursor(qx, qy);     t.print(q);
     t.setTextColor(Theme::WHITE);   // transparent: the second pass only thickens
@@ -122,7 +122,7 @@ void uiMeshWarnTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool 
     t.setTextSize(2);
     t.setTextColor(Theme::VAPOR_PINK, Theme::BG);
     t.setCursor(8, 6);
-    t.print("SQUACHMESH");
+    t.print("CYBERMESH");
 
     t.setTextSize(1);
     t.setTextColor(Theme::AMBER, Theme::BG);
@@ -157,7 +157,7 @@ void uiMeshWarnTick(TFT_eSPI& t, uint32_t now, const DetectionEngine& eng, bool 
     // The question sits with the buttons rather than at the top, so whatever
     // is being answered is the last thing read before answering it.
     t.setTextColor(Theme::CYAN, Theme::BG);
-    const char* q = "Turn on SquachMesh?";
+    const char* q = "Turn on CyberMesh?";
     t.setCursor((w - t.textWidth(q)) / 2, by - 14);
     t.print(q);
 

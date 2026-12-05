@@ -149,7 +149,7 @@ const char* const CANNED[] = {
     "On it.",
     "Not yet.",
     "Copy that.",
-    "Squatch out.",
+    "Over and out.",
     "Big if true.",
     "Beep boop.",
     "Stand by.",

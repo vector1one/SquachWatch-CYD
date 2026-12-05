@@ -1,8 +1,8 @@
-# SquachWatch-CYD
+# CyberSpy
 
 > BLE / WiFi surveillance-device detector for the ESP32-2432S028R "Cheap Yellow Display".
 
-SquachWatch-CYD listens on 2.4 GHz WiFi and Bluetooth for the wireless
+CyberSpy listens on 2.4 GHz WiFi and Bluetooth for the wireless
 signatures of Flock Safety cameras, Axon body cameras, recording glasses,
 card skimmers, AirTags and other trackers, Remote ID drones, proximity
 beacons and pentest hardware. It runs standalone on the bare CYD board:
@@ -90,7 +90,7 @@ TFT_eSPI, XPT2046 and NimBLE-Arduino. A step-by-step walkthrough is in
    **IGNORE** and **INFO**.
 
 With a microSD card inserted, every detection is also appended to
-`squachwatch-YYYYMMDD.log` as CSV: `time,type,rssi,mac,channel,vendor,name`
+`cyberspy-YYYYMMDD.log` as CSV: `time,type,rssi,mac,channel,vendor,name`
 (plus `lat,lon,accuracy` on GPS builds).
 
 ### Alert controls
@@ -162,9 +162,9 @@ Over-the-air images are signed and checked against the board's build name.
 A new version runs on trial: if it crashes in its first 30 seconds the board
 rolls back. **WIFI NETWORKS** on the SYSTEM page stores up to six networks.
 
-## SquachMesh
+## CyberMesh
 
-An optional, off-by-default BLE side channel between SquachWatch boards.
+An optional, off-by-default BLE side channel between CyberSpy boards.
 
 - **DETECT** is receive-only. **TRANSMIT** makes the board visible, and is
   gated behind a warning that a fixed broadcast identifier can be used to
@@ -183,7 +183,7 @@ An optional, off-by-default BLE side channel between SquachWatch boards.
 - **UPDATE SQUAD**: one board tells the rest to install its version. Turn
   **REMOTE UPDATE** off under SECURITY to refuse.
 
-A SquachMesh peer is recognised before the signature tables run, so two
+A CyberMesh peer is recognised before the signature tables run, so two
 boards never alert on each other.
 
 ## Project layout

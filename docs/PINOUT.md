@@ -1,6 +1,6 @@
 # Pinout — ESP32-2432S028R ("CYD")
 
-Pin assignments used by SquachWatch-CYD. Verified against the most
+Pin assignments used by CyberSpy. Verified against the most
 common Sunton "USB-C" revision of the board. Other CYD revisions
 may differ — check your board's silkscreen and the
 [witnessmenow/ESP32-Cheap-Yellow-Display](https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display)

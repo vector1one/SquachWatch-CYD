@@ -9,12 +9,12 @@ namespace SdRow {
 bool fileName(char* out, size_t n, uint32_t localDay) {
     int len;
     if (localDay == 0) {
-        len = snprintf(out, n, "/squachwatch-nodate.log");
+        len = snprintf(out, n, "/cyberspy-nodate.log");
     } else {
         time_t t = (time_t)localDay * 86400;
         struct tm tm;
         gmtime_r(&t, &tm);
-        len = snprintf(out, n, "/squachwatch-%04d%02d%02d.log",
+        len = snprintf(out, n, "/cyberspy-%04d%02d%02d.log",
                        tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
     }
     return len > 0 && (size_t)len < n;

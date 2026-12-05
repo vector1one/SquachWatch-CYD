@@ -763,7 +763,7 @@ static void sAmiga(SC& s, const Card& c, const Clk& ck, bool) {
     s.fillRect(16, 26, 22, 22, P.pale); s.fillRect(20, 26, 14, 8, P.night); s.fillRect(28, 28, 4, 5, P.pale); s.fillRect(19, 38, 16, 9, P.gold); s.textC(27, 52, "SQUACH", P.pale);
     float sy = 12 + (1 - easeT(ck.age, 420)) * 228;
     s.fillRect(s.dx0(), sy, s.dw(), 240 - sy + 20, blue); s.hline(s.dx0(), sy - 1, s.dw(), P.night);
-    s.fillRect(s.dx0(), sy, s.dw(), 11, P.pale); s.text(3, sy + 2, "SquachWatch Alert", blue); gadgetDepth(s, 303, sy, P.pale);
+    s.fillRect(s.dx0(), sy, s.dw(), 11, P.pale); s.text(3, sy + 2, "CyberSpy Alert", blue); gadgetDepth(s, 303, sy, P.pale);
     sy += 12;
     BO bo; bo.face = blue; bo.y = 206; bo.h = 30;
     const float wx = 4, wy = sy + 3, ww = 312, wh = 200 - wy;
@@ -861,7 +861,7 @@ static void sXP(SC& s, const Card& c, const Clk& ck, bool sunset) {
 static void sAqua(SC& s, const Card& c, const Clk& ck, bool sunset) {
     desk(s, sunset, { 0.7f, 0.3f, 50, false }, ck.amb, P.slate2);
     s.fillRect(s.dx0(), 0, s.dw(), 13, P.pale); s.hline(s.dx0(), 13, s.dw(), P.lav); sunIcon(s, 10, 6, 5, P.pale);
-    float x = 22; const char* menus[3] = { "SquachWatch", "Alert", "Trail" };
+    float x = 22; const char* menus[3] = { "CyberSpy", "Alert", "Trail" };
     for (int i = 0; i < 3; i++) { s.text(x, 3, menus[i], P.night); if (!i) s.text(x + 1, 3, menus[i], P.night); x += s.textW(menus[i]) + 12; }
     s.textR(314, 3, "14:43", P.night);
     if (c.queue) { char more[8]; snprintf(more, sizeof more, "SKIP +%u", (unsigned)c.queue); const float qx = 314 - s.textW("14:43") - 10 - s.textW(more); s.text(qx, 3, more, blinkOn(ck, 600, 100) ? P.rose : P.night); markQueue(s, qx - 3, 0, s.textW(more) + 6, 13); }
@@ -896,7 +896,7 @@ static void sTerm(SC& s, const Card& c, const Clk& ck, bool) {
     s.t.fillRect(0, 0, s.pw, s.ph, bg);
     tdbl(s, 0, 52, 0, acc); tdbl(s, 0, 52, 25, acc); tvdbl(s, 0, 0, 25, acc); tvdbl(s, 52, 0, 25, acc);
     auto label = [&](float col, float row, const char* str, uint16_t cc) { s.fillRect(cx6(col) - 1, ry8(row), strlen(str) * 6 + 2, 8, bg); s.text(cx6(col), ry8(row), str, cc); };
-    label(3, 0, " SQUACHWATCH ", hi);
+    label(3, 0, " CYBERSPY ", hi);
     char of[16]; if (c.queue) snprintf(of, sizeof of, " SKIP +%u ", (unsigned)c.queue); else snprintf(of, sizeof of, " 1 OF 1 "); label(38, 0, of, c.queue ? hi : dim);
     if (c.queue) markQueue(s, cx6(38), 0, 60, 8);
     if (s_infoBody) {

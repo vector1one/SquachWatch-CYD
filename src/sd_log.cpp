@@ -153,7 +153,7 @@ void SdLog::wipe() {
     if (!_ready) return;
     FramePush::busLock();
     // Walk the root and remove every file this firmware writes. Names are
-    // /squachwatch-YYYYMMDD.log and /squachwatch-nodate.log; matching on the
+    // /cyberspy-YYYYMMDD.log and /cyberspy-nodate.log (squachwatch- before the rename); matching on the
     // prefix takes every day's file, which is the whole point of a wipe.
     File dir = CARD.open("/");
     if (!dir) { FramePush::busUnlock(); return; }
@@ -167,7 +167,8 @@ void SdLog::wipe() {
         // match the basename either way.
         const char* base = nm;
         for (const char* p = nm; *p; p++) if (*p == '/') base = p + 1;
-        if (strncmp(base, "squachwatch-", 12) == 0) {
+        // cyberspy- is the current prefix; squachwatch- is from before the rename.
+        if (strncmp(base, "cyberspy-", 9) == 0 || strncmp(base, "squachwatch-", 12) == 0) {
             snprintf(victims[n], sizeof victims[n], "/%s", base);
             n++;
         }

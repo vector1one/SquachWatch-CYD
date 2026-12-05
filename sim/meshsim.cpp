@@ -448,7 +448,7 @@ bool command(const char* line) {
             return false;
         }
         squad = n;
-        fprintf(stderr, "[meshsim] %u SquachWatch%s here\n", (unsigned)n, n == 1 ? "" : "es");
+        fprintf(stderr, "[meshsim] %u board%s here\n", (unsigned)n, n == 1 ? "" : "s");
         return true;
     }
     if (!strcmp(verb, "setup")) {

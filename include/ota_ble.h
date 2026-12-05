@@ -71,7 +71,7 @@ uint8_t     percent();
 uint32_t    bytesReceived();
 uint32_t    bytesExpected();
 const char* failureText();
-const char* deviceName();     // what the browser's picker lists, e.g. "SquachWatch-E5E6"
+const char* deviceName();     // what the browser's picker lists, e.g. "CyberSpy-E5E6"
 uint32_t    pairingCode();    // regenerated every time update mode is entered
 
 }  // namespace OtaBle

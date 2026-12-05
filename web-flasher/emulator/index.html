@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SquachWatch — try it in your browser</title>
-<meta name="description" content="The real SquachWatch-CYD firmware, compiled to WebAssembly. Same code that runs on the device, running in your browser, inside the board it runs on.">
+<title>CyberSpy — try it in your browser</title>
+<meta name="description" content="The real CyberSpy firmware, compiled to WebAssembly. Same code that runs on the device, running in your browser, inside the board it runs on.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -218,7 +218,7 @@
 <div class="wrap">
 
 <header>
-  <p class="kicker"><a href="../" title="Back to the SquachWatch flasher">SquachWatch-CYD</a></p>
+  <p class="kicker"><a href="../" title="Back to the CyberSpy flasher">CyberSpy</a></p>
   <h1>Try it in your browser</h1>
   <p class="sub">
     This is the device's <strong>actual firmware</strong> — the same C++ that ships to the
@@ -285,11 +285,11 @@
   </div>
 
   <div class="card">
-    <h2>A SquachWatch nearby</h2>
-    <p>A second SquachWatch that only exists in this page. It sends real SquachMesh adverts into the real firmware, so it turns up exactly when a board nearby would &mdash; and it answers what you send it.</p>
+    <h2>A CyberSpy nearby</h2>
+    <p>A second CyberSpy that only exists in this page. It sends real CyberMesh adverts into the real firmware, so it turns up exactly when a board nearby would &mdash; and it answers what you send it.</p>
     <div class="btns" style="margin-bottom:14px">
       <button id="meshHere">Bring it nearby</button>
-      <button id="meshSetup" class="ghost">Set up SquachMesh</button>
+      <button id="meshSetup" class="ghost">Set up CyberMesh</button>
     </div>
     <div class="pair">
       <label>Name <select id="meshNick"></select></label>
@@ -305,7 +305,7 @@
     </div>
     <div class="mesh-status" id="meshStatus" aria-live="polite"></div>
     <p class="fine">
-      On a real board SquachMesh starts behind a warning you have to accept, then a phrase you
+      On a real board CyberMesh starts behind a warning you have to accept, then a phrase you
       pick. Set up skips both &mdash; you can still walk through them yourself under Settings.
       Its name is copied once, when it arrives, just as a board does: to see a new name,
       send it away, let it leave, and bring it back.
@@ -333,7 +333,7 @@
       to the panel's actual 8-bit RGB332, so this looks like the hardware rather than better than it.
     </p>
     <p>
-      Not real: the radios. Detections come from the Trigger button, the nearby SquachWatch
+      Not real: the radios. Detections come from the Trigger button, the nearby CyberSpy
       is simulated, messages use a stand-in cipher rather than the device's AES, and the
       shape layer isn't pixel-exact against the display library.
     </p>
@@ -1006,7 +1006,7 @@ $('wipe').onclick = () => {
 function meshHint(s) {
   if (!s.present) return ['Nobody nearby. Bring it nearby to start a visit.'];
   if (!s.detect) return ['It is in range, but your DETECT is off, so the board cannot see it.',
-                         'Settings > SQUACHMESH > DETECT, or Set up.'];
+                         'Settings > CYBERMESH > DETECT, or Set up.'];
   if (!s.visiting) return ['In range. It turns up with its next advert.'];
   const out = ['Visiting your main screen.'];
   if (s.sending) {
@@ -1026,7 +1026,7 @@ function meshLines(el, lines) {
   el.replaceChildren(...lines.map(t => Object.assign(document.createElement('div'), {textContent: t})));
 }
 
-// ---- SquachMesh: a second SquachWatch that lives in this page ------------------
+// ---- CyberMesh: a second CyberSpy that lives in this page ------------------
 // sim/meshsim.cpp, in whichever build is running. Commands go straight in
 // between frames -- one thread, so nothing lands halfway through a loop().
 let mesh = {};

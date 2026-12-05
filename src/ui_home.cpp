@@ -37,12 +37,12 @@ uint16_t liveCount(const DetectionEngine& eng) {
 
 void statusBar(TFT_eSPI& t, uint32_t now, const HomeStatus& st) {
     const int w = t.width();
-    Theme::drawTitleBar(t, "SQUACHWATCH");
+    Theme::drawTitleBar(t, "CYBERSPY");
     t.setTextFont(1);
     t.setTextSize(1);
     t.setTextColor(Theme::GREEN, Theme::BG);
     t.setCursor(Theme::TITLE_ICON_W + 2, (BAR_H - 8) / 2);
-    t.print("SQUACHWATCH");
+    t.print("CYBERSPY");
 
     // Right to left from the corner icons: clock, GPS, SD.
     int x = Theme::titleBarRightIconsX(w) - 4;

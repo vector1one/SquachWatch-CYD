@@ -1,4 +1,4 @@
-// SquachWatch-CYD — the SquachMesh menu, reached via Settings' "SQUACHMESH"
+// SquachWatch-CYD — the SquachMesh menu, reached via Settings' "CYBERMESH"
 // row.
 //
 // It exists because SquachMesh is more than one decision and they are not

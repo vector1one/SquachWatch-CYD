@@ -1,7 +1,7 @@
 # DIYmalls 2.8" — JC2432W328C
 
 The JC2432W328C is a classic ESP32 board with a 2.8-inch, 240×320
-capacitive-touch display. SquachWatch supports it through the existing `cyd`
+capacitive-touch display. CyberSpy supports it through the existing `cyd`
 and `cyd-fast` firmware configurations; it does not need a separate
 PlatformIO environment or a duplicate firmware build.
 
@@ -11,7 +11,7 @@ has an ESP32, 4 MB flash, a USB-C connector, a microSD slot, a speaker
 connector, a two-pin 1.25 mm BAT connector, and a dedicated battery power
 switch. Its display is an ST7789 at 240×320; its touch panel is capacitive.
 
-## SquachWatch support
+## CyberSpy support
 
 Choose **DIYmalls 2.8" — JC2432W328C (Capacitive)** in the web flasher, or
 type `JC2432W328C` into the board-code finder. It uses the same
@@ -70,7 +70,7 @@ behavior on every JC2432W328C revision has not been confirmed here.
 | MOSI | 23 |
 | CS | 5 |
 
-The board has a speaker connector, but SquachWatch does not use it on the
+The board has a speaker connector, but CyberSpy does not use it on the
 shared CYD build. Its connector-to-GPIO mapping and electrical drive
 requirements have not been verified for this model. Do not infer them from
 the original CYD or Freenove board.
@@ -92,7 +92,7 @@ USB/data and 5 V input; do not assume that connecting USB charges a battery.
 Use the board and battery only in ways supported by their respective
 manufacturer documentation.
 
-SquachWatch currently has no battery percentage or voltage reading for this
+CyberSpy currently has no battery percentage or voltage reading for this
 board. The battery row and voltage-to-percentage code are compiled only for
 the Freenove ESP32-S3 boards, Marauder V8 and T-Deck Plus; the classic CYD
 configuration has no battery-monitor implementation. Although the board
